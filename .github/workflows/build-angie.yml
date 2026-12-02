@@ -1,0 +1,71 @@
+name: build-angie
+
+# Этап 1: ручная сборка пакета angie из opnsense/ports.
+# НЕ ПРОВЕРЕН: первый прогон покажет, чего не хватает (см. docs/TESTING.md).
+
+on:
+  workflow_dispatch:
+    inputs:
+      ports_ref:
+        description: "Тег или ветка opnsense/ports"
+        required: true
+        default: "26.7.10"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # TODO: закрепить оба action на SHA коммита после первого успешного прогона
+      - uses: actions/checkout@v4
+
+      - name: Сборка angie во FreeBSD 15
+        uses: vmactions/freebsd-vm@v1
+        env:
+          PORTS_REF: ${{ inputs.ports_ref }}
+        with:
+          release: "15.0"
+          usesh: true
+          mem: 6144
+          envs: "PORTS_REF"
+          prepare: |
+            pkg install -y git openssl35 pcre2 pkgconf
+          run: |
+            set -eu
+            WS="$PWD"
+
+            git clone --depth 1 --branch "$PORTS_REF" \
+              https://github.com/opnsense/ports /tmp/ports
+            git -C /tmp/ports log -1 --format='ports: %H %cd'
+
+            mkdir -p /tmp/wrk /tmp/pkgout
+            cd /tmp/ports/www/angie
+            grep -E '^(ANGIE_VERSION|ANGIE_PORTREVISION)=' Makefile
+
+            # Настройки повторяют /etc/make.conf OPNsense 26.7.10 (ssl=openssl35 и глобальные опции)
+            make PORTSDIR=/tmp/ports WRKDIRPREFIX=/tmp/wrk PACKAGES=/tmp/pkgout \
+              BATCH=yes PACKAGE_BUILDING=yes FORCE_PACKAGE=yes \
+              DEFAULT_VERSIONS="ssl=openssl35" \
+              OPTIONS_UNSET="DBUS DOCS EXAMPLES GCC GSSAPI_BASE NAGPLUGINS NLS OPENGL WAYLAND X11" \
+              package
+
+            PKG="$(find /tmp/pkgout -name 'angie-*.pkg' | head -1)"
+            test -n "$PKG"
+            mkdir -p "$WS/out"
+            cp "$PKG" "$WS/out/"
+
+            cd "$WS/out"
+            F="$(basename "$PKG")"
+            echo "== info";  pkg info -F "$F"
+            echo "== deps";  pkg info -d -F "$F"
+            echo "== files"; pkg info -l -F "$F"
+            sha256 "$F" | tee "$F.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: angie-pkg
+          path: out/
+          if-no-files-found: error
