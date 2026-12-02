@@ -19,9 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      # TODO: закрепить оба action на SHA коммита после первого успешного прогона
-      - uses: actions/checkout@v4
-
+      # checkout не нужен: сборка не использует файлы репозитория (порты клонируются внутри VM).
+      # TODO: закрепить action на SHA коммита после первого успешного прогона
       - name: Сборка angie во FreeBSD 15
         uses: vmactions/freebsd-vm@v1
         env:
