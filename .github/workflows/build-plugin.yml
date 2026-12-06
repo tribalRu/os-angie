@@ -31,7 +31,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # actions/checkout не используется: репозиторий в формате SHA-256, checkout его не скачивает.
+      - name: Получить исходники плагина (архив через API)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p src
+          gh api "/repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" > src.tgz
+          tar -xzf src.tgz -C src --strip-components=1
+          ls -la src/opnsense-plugin
 
       - name: Скачать angie-pkg
         env:
@@ -77,7 +85,7 @@ jobs:
             git clone --depth 1 --branch "$PLUGINS_REF" https://github.com/opnsense/plugins /tmp/plugins
             note "$(git -C /tmp/plugins log -1 --format='plugins: %H %cd')"
             mkdir -p /tmp/plugins/www/angie
-            cp -Rp "$WS"/opnsense-plugin/. /tmp/plugins/www/angie/
+            cp -Rp "$WS"/src/opnsense-plugin/. /tmp/plugins/www/angie/
 
             # 3. Сборка пакета
             cd /tmp/plugins/www/angie
