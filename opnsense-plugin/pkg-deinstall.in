@@ -1,0 +1,25 @@
+#!/bin/sh
+#
+# Custom deinstall hook for os-angie (Criterion #8):
+# Stops ONLY the managed os-angie instance and removes its runtime PID file
+# without affecting os-nginx, lighttpd, or other OPNsense services.
+
+PIDFILE="/var/run/os-angie.pid"
+RCSCRIPT="/usr/local/etc/rc.d/os_angie"
+
+case "$2" in
+DEINSTALL)
+    if [ -x "${RCSCRIPT}" ]; then
+        "${RCSCRIPT}" onestatus >/dev/null 2>&1 && "${RCSCRIPT}" onestop >/dev/null 2>&1 || true
+    elif [ -f "${PIDFILE}" ]; then
+        PID=$(cat "${PIDFILE}" 2>/dev/null)
+        if [ -n "${PID}" ] && kill -0 "${PID}" 2>/dev/null; then
+            kill -TERM "${PID}" 2>/dev/null || true
+        fi
+        rm -f "${PIDFILE}"
+    fi
+    rm -f /etc/rc.conf.d/os_angie
+    ;;
+esac
+
+exit 0

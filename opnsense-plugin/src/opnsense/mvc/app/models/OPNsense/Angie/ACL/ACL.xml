@@ -1,0 +1,9 @@
+<acl>
+    <page-services-angie>
+        <name>Services: Angie HTTP Reverse Proxy</name>
+        <patterns>
+            <pattern>ui/angie/*</pattern>
+            <pattern>api/angie/*</pattern>
+        </patterns>
+    </page-services-angie>
+</acl>

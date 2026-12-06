@@ -1,0 +1,7 @@
+<menu>
+    <Services>
+        <Angie VisibleName="Angie" cssClass="fa fa-exchange fa-fw" order="200">
+            <Settings url="/ui/angie"/>
+        </Angie>
+    </Services>
+</menu>

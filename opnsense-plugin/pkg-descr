@@ -1,0 +1,3 @@
+OPNsense plugin for managing a dedicated Angie HTTP reverse proxy instance
+through the native OPNsense web interface without modifying os-nginx or
+the OPNsense WebGUI configuration.

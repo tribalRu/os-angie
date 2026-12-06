@@ -1,0 +1,48 @@
+#!/bin/sh
+
+# PROVIDE: os_angie
+# REQUIRE: LOGIN cleanvar
+# KEYWORD: shutdown
+
+. /etc/rc.subr
+
+name="os_angie"
+rcvar="os_angie_enable"
+
+load_rc_config $name
+
+: ${os_angie_enable:="NO"}
+: ${os_angie_config:="/usr/local/etc/angie/os-angie.conf"}
+
+command="/usr/local/sbin/angie"
+pidfile="/var/run/os-angie.pid"
+command_args="-c ${os_angie_config}"
+
+extra_commands="reload configtest"
+start_precmd="os_angie_precmd"
+reload_precmd="os_angie_configtest"
+configtest_cmd="os_angie_configtest"
+reload_cmd="os_angie_reload"
+
+os_angie_precmd()
+{
+    install -d -m 0750 -o root -g wheel /var/log/angie
+    install -d -m 0755 -o root -g wheel /usr/local/etc/angie
+    os_angie_configtest
+}
+
+os_angie_configtest()
+{
+    "${command}" -t -c "${os_angie_config}"
+}
+
+os_angie_reload()
+{
+    if [ -z "${rc_pid}" ]; then
+        echo "${name} is not running."
+        return 1
+    fi
+    "${command}" -c "${os_angie_config}" -s reload
+}
+
+run_rc_command "$1"

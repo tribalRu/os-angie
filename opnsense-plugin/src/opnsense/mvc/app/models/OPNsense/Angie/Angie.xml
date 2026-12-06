@@ -1,0 +1,34 @@
+<model>
+    <mount>//OPNsense/Angie</mount>
+    <description>OPNsense Angie HTTP Reverse Proxy configuration</description>
+    <version>0.1.0</version>
+    <items>
+        <general>
+            <enabled type="BooleanField">
+                <Default>0</Default>
+                <Required>Y</Required>
+            </enabled>
+            <listen_address type="TextField">
+                <Default>127.0.0.1</Default>
+                <Required>Y</Required>
+            </listen_address>
+            <listen_port type="PortField">
+                <Default>8080</Default>
+                <Required>Y</Required>
+            </listen_port>
+            <server_name type="HostnameField">
+                <Default>app.opnsense.local</Default>
+                <Required>Y</Required>
+                <HostWildcardAllowed>N</HostWildcardAllowed>
+            </server_name>
+            <backend_host type="TextField">
+                <Default>127.0.0.1</Default>
+                <Required>Y</Required>
+            </backend_host>
+            <backend_port type="PortField">
+                <Default>3000</Default>
+                <Required>Y</Required>
+            </backend_port>
+        </general>
+    </items>
+</model>

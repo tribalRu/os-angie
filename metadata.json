@@ -1,0 +1,4 @@
+{
+  "name": "os-angie — OPNsense HTTP Reverse Proxy Manager",
+  "description": "Interactive web control plane and simulation sandbox for the os-angie OPNsense plugin (Angie HTTP reverse proxy management, Save/Apply lifecycle, server-side validation, and acceptance testing)."
+}
