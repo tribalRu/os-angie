@@ -118,7 +118,7 @@ jobs:
             note "== smoke"
             set +e
             note "-- libs"
-            pkg info | grep -E 'openssl|pcre|^angie' >> "$M" 2>&1
+            pkg query '%n-%v' openssl35 pcre2 angie >> "$M" 2>&1
             ldconfig -m /usr/local/lib >> "$M" 2>&1
             ldd "$(command -v angie)" >> "$M" 2>&1
             note "-- tests"
@@ -155,9 +155,15 @@ jobs:
       - name: Отчёт
         if: always()
         run: |
+          emit() { # title file
+            body="$(sed -e 's/%/%25/g' -e 's/\r/%0D/g' "$2" | awk 'BEGIN{ORS="%0A"} {print}')"
+            echo "::notice title=$1::${body}"
+          }
           if [ -f out/meta.txt ]; then
-            body="$(sed -e 's/%/%25/g' -e 's/\r/%0D/g' out/meta.txt | awk 'BEGIN{ORS="%0A"} {print}')"
-            echo "::notice title=os-angie-pkg meta::${body}"
+            awk '/^== smoke/{f=1} !f' out/meta.txt > out/part1.txt
+            awk '/^== smoke/{f=1} f' out/meta.txt > out/part2.txt
+            emit "os-angie-pkg meta" out/part1.txt
+            emit "os-angie-pkg smoke" out/part2.txt
           else
             echo "::warning title=os-angie-pkg meta::out/meta.txt not found"
           fi
