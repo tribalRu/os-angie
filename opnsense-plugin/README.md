@@ -21,3 +21,8 @@ Plugin source tree for managing a dedicated Angie HTTP reverse proxy instance th
    /usr/local/etc/rc.configure_plugins
    ```
 4. Open **Services → Angie → Settings** in the OPNsense WebGUI.
+
+## Удаление
+
+`+PRE_DEINSTALL.post` подхватывается `Mk/plugins.mk` и останавливает только `os_angie`, удаляя
+`/etc/rc.conf.d/os_angie` и pid-файл. Проверка: критерий 8 в `docs/SPEC.md`.

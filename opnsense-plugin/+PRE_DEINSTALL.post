@@ -1,0 +1,19 @@
+#!/bin/sh
+#
+# Hook for Mk/plugins.mk (appended to +PRE_DEINSTALL), criterion 8:
+# stop ONLY the managed os-angie instance and drop its boot flag before the
+# package files are removed. os-nginx, lighttpd and other services are untouched.
+
+PIDFILE="/var/run/os-angie.pid"
+RCSCRIPT="/usr/local/etc/rc.d/os_angie"
+
+if [ -x "${RCSCRIPT}" ]; then
+    "${RCSCRIPT}" onestatus >/dev/null 2>&1 && "${RCSCRIPT}" onestop >/dev/null 2>&1
+elif [ -f "${PIDFILE}" ]; then
+    PID=$(cat "${PIDFILE}" 2>/dev/null)
+    if [ -n "${PID}" ] && kill -0 "${PID}" 2>/dev/null; then
+        kill -TERM "${PID}" 2>/dev/null
+    fi
+fi
+rm -f "${PIDFILE}" /etc/rc.conf.d/os_angie
+exit 0
