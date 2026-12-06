@@ -1,0 +1,152 @@
+name: build-plugin
+
+# Сборка пакета os-angie (плагин OPNsense) из opnsense-plugin/ с помощью Mk/plugins.mk
+# из opnsense/plugins и дымовая проверка с настоящим Angie.
+# Требует ранее собранный артефакт angie-pkg (workflow build-angie).
+# НЕ ПРОВЕРЕН: первый прогон покажет, чего не хватает (см. docs/TESTING.md).
+
+on:
+  workflow_dispatch:
+    inputs:
+      plugins_ref:
+        description: "Тег или ветка opnsense/plugins"
+        required: true
+        default: "26.7.10"
+      angie_run_id:
+        description: "ID прогона build-angie с артефактом angie-pkg (пусто = последний успешный)"
+        required: false
+        default: ""
+  # Временный триггер для отладки на этой ветке (workflow_dispatch недоступен,
+  # пока файл не попал в основную ветку). Удалить после мёржа.
+  push:
+    branches: ["ci/build-plugin"]
+    paths: [".github/workflows/build-plugin.yml"]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Скачать angie-pkg
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.angie_run_id }}
+        run: |
+          id="$RUN_ID"
+          if [ -z "$id" ]; then
+            id="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow build-angie.yml \
+              --status success --limit 1 --json databaseId --jq '.[0].databaseId')"
+          fi
+          test -n "$id"
+          echo "angie run: $id"
+          gh run download "$id" --repo "$GITHUB_REPOSITORY" -n angie-pkg -D pkgin
+          ls -la pkgin
+
+      - name: Сборка os-angie во FreeBSD 15
+        uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1
+        env:
+          PLUGINS_REF: ${{ inputs.plugins_ref || '26.7.10' }}
+        with:
+          release: "15.0"
+          usesh: true
+          mem: 4096
+          envs: "PLUGINS_REF"
+          prepare: |
+            pkg install -y git python3 pcre2
+            pkg install -y openssl35 || true
+          run: |
+            set -eu
+            WS="$PWD"
+            mkdir -p "$WS/out"
+            M="$WS/out/meta.txt"
+            : > "$M"
+            note() { printf '%s\n' "$*" >> "$M"; }
+
+            # 1. Зависимость плагина: пакет angie (make package проверяет его через pkg query)
+            ANGIE_PKG="$(ls "$WS"/pkgin/angie-*.pkg | head -1)"
+            pkg add "$ANGIE_PKG" || pkg add -M "$ANGIE_PKG"
+            pkg info angie
+
+            # 2. Дерево плагинов и наш плагин в www/angie
+            git clone --depth 1 --branch "$PLUGINS_REF" https://github.com/opnsense/plugins /tmp/plugins
+            note "$(git -C /tmp/plugins log -1 --format='plugins: %H %cd')"
+            mkdir -p /tmp/plugins/www/angie
+            cp -Rp "$WS"/opnsense-plugin/. /tmp/plugins/www/angie/
+
+            # 3. Сборка пакета
+            cd /tmp/plugins/www/angie
+            if ! make package > /tmp/make.log 2>&1; then
+              note "MAKE PACKAGE FAILED"
+              tail -80 /tmp/make.log >> "$M"
+              cat /tmp/make.log
+              exit 1
+            fi
+            tail -15 /tmp/make.log
+            PKG="$(ls /tmp/plugins/www/angie/work/pkg/os-angie-*.pkg | head -1)"
+            cp "$PKG" "$WS/out/"
+            F="$(basename "$PKG")"
+
+            note "== info";  pkg info -F "$PKG" >> "$M"
+            note "== deps";  pkg info -d -F "$PKG" >> "$M"
+            note "== files"; pkg info -l -F "$PKG" >> "$M"
+            note "== modes (rc.d / scripts)"
+            tar -tvf "$PKG" 2>/dev/null | grep -E 'rc\.d/os_angie|scripts/OPNsense/Angie' >> "$M" || true
+            note "== +PRE_DEINSTALL"
+            tar -xOf "$PKG" +PRE_DEINSTALL >> "$M" 2>&1 || note "(no +PRE_DEINSTALL in package)"
+            note "== sha256"; sha256 "$WS/out/$F" >> "$M"
+
+            # 4. Дымовая проверка с настоящим Angie (не влияет на успех сборки пакета)
+            note "== smoke"
+            set +e
+            SRC=/tmp/plugins/www/angie/src/opnsense/scripts/OPNsense/Angie
+            mkdir -p /var/log/angie
+            python3 - "$SRC" <<'PY' >> "$M" 2>&1
+            import sys
+            sys.path.insert(0, sys.argv[1])
+            import reconfigure as r
+            base = {"enabled": True, "listen_address": "127.0.0.1", "listen_port": 18080,
+                    "server_name": "app.test", "backend_host": "127.0.0.1", "backend_port": 3000}
+            for name, port in (("a", 18080), ("b", 18081)):
+                open(f"/tmp/smoke-{name}.conf", "w").write(r.render_angie_conf({**base, "listen_port": port}))
+            print("generated smoke-a.conf, smoke-b.conf")
+            PY
+            for n in a b; do
+              sed -i '' "s#/var/run/os-angie.pid#/var/run/smoke-$n.pid#" /tmp/smoke-$n.conf
+            done
+            angie -t -c /tmp/smoke-a.conf >> "$M" 2>&1; note "angie -t (valid config) rc=$?"
+            printf 'worker_processes 1;\nbogus_directive on;\nevents {}\n' > /tmp/bad.conf
+            angie -t -c /tmp/bad.conf >> "$M" 2>&1; note "angie -t (invalid config) rc=$? (expect non-zero)"
+            angie -c /tmp/smoke-a.conf; note "start on free port rc=$?"
+            sleep 1
+            sockstat -4l | grep ':18080' >> "$M" 2>&1; note "listening 18080 grep rc=$?"
+            angie -c /tmp/smoke-a.conf -s stop; note "stop rc=$?"
+            sleep 1
+            (nc -l 127.0.0.1 18081 </dev/null >/dev/null 2>&1 &)
+            sleep 1
+            angie -c /tmp/smoke-b.conf >> "$M" 2>&1; note "start on OCCUPIED port rc=$? (expect non-zero)"
+            sockstat -4l | grep ':18081' >> "$M" 2>&1
+            pkill nc
+            true
+
+      - name: Отчёт
+        if: always()
+        run: |
+          if [ -f out/meta.txt ]; then
+            body="$(sed -e 's/%/%25/g' -e 's/\r/%0D/g' out/meta.txt | awk 'BEGIN{ORS="%0A"} {print}')"
+            echo "::notice title=os-angie-pkg meta::${body}"
+          else
+            echo "::warning title=os-angie-pkg meta::out/meta.txt not found"
+          fi
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: os-angie-pkg
+          path: out/
+          if-no-files-found: warn
