@@ -67,7 +67,6 @@ jobs:
           envs: "PLUGINS_REF"
           prepare: |
             pkg install -y git python3 pcre2
-            pkg install -y openssl35 || true
           run: |
             set -eu
             WS="$PWD"
@@ -75,6 +74,12 @@ jobs:
             M="$WS/out/meta.txt"
             : > "$M"
             note() { printf '%s\n' "$*" >> "$M"; }
+
+            # 0. Диагностика: откуда брать openssl35 (нужен angie: libssl.so.17)
+            note "== openssl diag"
+            pkg search -x '^openssl' >> "$M" 2>&1 || true
+            if pkg install -y openssl35 >> "$M" 2>&1; then note "pkg install openssl35: OK"; else note "pkg install openssl35: FAILED"; fi
+            pkg -vv 2>&1 | grep -A6 -E '^Repositories' >> "$M" || true
 
             # 1. Зависимость плагина: пакет angie (make package проверяет его через pkg query)
             ANGIE_PKG="$(ls "$WS"/pkgin/angie-*.pkg | head -1)"
