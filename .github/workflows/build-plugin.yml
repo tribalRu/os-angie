@@ -77,8 +77,10 @@ jobs:
 
             # 0. Диагностика: откуда брать openssl35 (нужен angie: libssl.so.17)
             note "== openssl diag"
-            pkg search -x '^openssl' >> "$M" 2>&1 || true
-            if pkg install -y openssl35 >> "$M" 2>&1; then note "pkg install openssl35: OK"; else note "pkg install openssl35: FAILED"; fi
+            # В репозитории FreeBSD openssl35 нет: 3.5.x называется просто "openssl".
+            # Для дымового теста подставляем его (только в этой VM, не в пакет).
+            if pkg install -y openssl >> "$M" 2>&1; then note "pkg install openssl (FreeBSD 3.5.x): OK"; else note "pkg install openssl: FAILED"; fi
+            find /usr/local/lib -name 'libssl.so*' -o -name 'libcrypto.so*' >> "$M" 2>&1 || true
             pkg -vv 2>&1 | grep -A6 -E '^Repositories' >> "$M" || true
 
             # 1. Зависимость плагина: пакет angie (make package проверяет его через pkg query)
