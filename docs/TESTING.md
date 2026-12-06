@@ -38,3 +38,20 @@ service angie status ; sockstat -4l | grep -i angie   # служба не дол
 
 Критерий: после установки Angie не запущен и не слушает порт (`angie_enable` по умолчанию NO).
 Отдельно зафиксировать: поведение `angie -t`, `-s reload`, ошибка занятого порта.
+
+## Результаты CI (build-angie, build-plugin)
+
+Проверено в GitHub Actions (FreeBSD 15.0, amd64). Это не заменяет приёмку на OPNsense.
+
+- `angie-1.12.4`: порты `403f083e…`, зависимости только `openssl35` и `pcre2`.
+- `os-angie-0.1.0_1` собирается через `Mk/plugins.mk` (`opnsense/plugins`, тег 26.7.10),
+  зависит только от `angie-1.12.4`. В пакете: 14 файлов, `os_angie` и оба `.py` с правами 755,
+  хуки `post-install` (configd, миграции, `rc.configure_plugins`) и `pre-deinstall` (наш хук остановки).
+- С настоящим Angie: конфиг из `render_angie_conf` проходит `angie -t`; заведомо неверный конфиг
+  отклоняется; запуск на свободном порту и остановка работают; запуск на занятом порту завершается
+  ненулевым кодом (`bind() failed (48: Address already in use)`, Angie делает несколько попыток,
+  поэтому ошибка приходит через несколько секунд).
+
+Открытый вопрос для VM: пакет `openssl35` есть в дереве портов OPNsense, но не в репозитории FreeBSD
+(там 3.5.x называется `openssl`, soname `libssl.so.17` совпадает). Нужно проверить, что `openssl35`
+доступен в репозитории OPNsense 26.7.10: `pkg search -x '^openssl35'`.
