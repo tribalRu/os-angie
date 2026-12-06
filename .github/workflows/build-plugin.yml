@@ -105,13 +105,23 @@ jobs:
             note "== files"; pkg info -l -F "$PKG" >> "$M"
             note "== modes (rc.d / scripts)"
             tar -tvf "$PKG" 2>/dev/null | grep -E 'rc\.d/os_angie|scripts/OPNsense/Angie' >> "$M" || true
-            note "== +PRE_DEINSTALL"
-            tar -xOf "$PKG" +PRE_DEINSTALL >> "$M" 2>&1 || note "(no +PRE_DEINSTALL in package)"
+            note "== scripts in +MANIFEST"
+            tar -xOf "$PKG" +MANIFEST 2>/dev/null | python3 -c '
+            import sys, json
+            m = json.load(sys.stdin)
+            for k, v in (m.get("scripts") or {}).items():
+                print("[" + k + "]"); print(v)
+            ' >> "$M" 2>&1 || note "(cannot read +MANIFEST)"
             note "== sha256"; sha256 "$WS/out/$F" >> "$M"
 
             # 4. Дымовая проверка с настоящим Angie (не влияет на успех сборки пакета)
             note "== smoke"
             set +e
+            note "-- libs"
+            pkg info | grep -E 'openssl|pcre|^angie' >> "$M" 2>&1
+            ldconfig -m /usr/local/lib >> "$M" 2>&1
+            ldd "$(command -v angie)" >> "$M" 2>&1
+            note "-- tests"
             SRC=/tmp/plugins/www/angie/src/opnsense/scripts/OPNsense/Angie
             mkdir -p /var/log/angie
             python3 - "$SRC" <<'PY' >> "$M" 2>&1
