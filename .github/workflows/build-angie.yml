@@ -20,9 +20,9 @@ jobs:
     timeout-minutes: 90
     steps:
       # checkout не нужен: сборка не использует файлы репозитория (порты клонируются внутри VM).
-      # TODO: закрепить action на SHA коммита после первого успешного прогона
+      # actions закреплены на SHA тегов v1 / v4
       - name: Сборка angie во FreeBSD 15
-        uses: vmactions/freebsd-vm@v1
+        uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1
         env:
           PORTS_REF: ${{ inputs.ports_ref }}
         with:
@@ -65,7 +65,7 @@ jobs:
             echo "== files"; pkg info -l -F "$F"
             sha256 "$F" | tee "$F.sha256"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: angie-pkg
           path: out/
