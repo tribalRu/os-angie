@@ -111,6 +111,7 @@ jobs:
             F="$(basename "$PKG")"
 
             note "== info";  pkg info -F "$PKG" >> "$M"
+            note "== sha256"; sha256 "$WS/out/$F" >> "$M"
             note "== deps";  pkg info -d -F "$PKG" >> "$M"
             note "== files"; pkg info -l -F "$PKG" >> "$M"
             note "== modes (rc.d / scripts)"
@@ -122,7 +123,6 @@ jobs:
             for k, v in (m.get("scripts") or {}).items():
                 print("[" + k + "]"); print(v)
             ' >> "$M" 2>&1 || note "(cannot read +MANIFEST)"
-            note "== sha256"; sha256 "$WS/out/$F" >> "$M"
 
             # 3a. Статическая проверка PHP: синтаксис и существование классов в opnsense/core
             note "== php check"
@@ -189,10 +189,12 @@ jobs:
             echo "::notice title=$1::${body}"
           }
           if [ -f out/meta.txt ]; then
-            awk '/^== smoke/{f=1} !f' out/meta.txt > out/part1.txt
-            awk '/^== smoke/{f=1} f' out/meta.txt > out/part2.txt
+            awk '/^== php check/{f=1} !f' out/meta.txt > out/part1.txt
+            awk '/^== php check/{f=1} /^== smoke/{f=0} f' out/meta.txt > out/part2.txt
+            awk '/^== smoke/{f=1} f' out/meta.txt > out/part3.txt
             emit "os-angie-pkg meta" out/part1.txt
-            emit "os-angie-pkg smoke" out/part2.txt
+            emit "os-angie-pkg php-check" out/part2.txt
+            emit "os-angie-pkg smoke" out/part3.txt
           else
             echo "::warning title=os-angie-pkg meta::out/meta.txt not found"
           fi
