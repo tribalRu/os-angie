@@ -3,6 +3,7 @@ name: build-plugin
 # Сборка пакета os-angie (плагин OPNsense) из opnsense-plugin/ с помощью Mk/plugins.mk
 # из opnsense/plugins и дымовая проверка с настоящим Angie.
 # Требует ранее собранный артефакт angie-pkg (workflow build-angie).
+# Включает статическую проверку PHP (синтаксис, классы из opnsense/core).
 # Прогоны и результаты: docs/TESTING.md. Angie берётся из последнего успешного build-angie
 # (для актуальной версии запускайте build-angie с ports_ref=master).
 
@@ -68,6 +69,7 @@ jobs:
           envs: "PLUGINS_REF"
           prepare: |
             pkg install -y git python3 pcre2
+            pkg install -y php83 || true
           run: |
             set -eu
             WS="$PWD"
@@ -121,6 +123,25 @@ jobs:
                 print("[" + k + "]"); print(v)
             ' >> "$M" 2>&1 || note "(cannot read +MANIFEST)"
             note "== sha256"; sha256 "$WS/out/$F" >> "$M"
+
+            # 3a. Статическая проверка PHP: синтаксис и существование классов в opnsense/core
+            note "== php check"
+            git clone --depth 1 --branch "$PLUGINS_REF" https://github.com/opnsense/core /tmp/core >/dev/null 2>&1 \
+              || git clone --depth 1 https://github.com/opnsense/core /tmp/core >/dev/null 2>&1
+            APP=/tmp/core/src/opnsense/mvc/app
+            PLUG=/tmp/plugins/www/angie/src/opnsense/mvc/app
+            BAD=0
+            for f in $(find "$PLUG" -name '*.php'); do
+              if command -v php >/dev/null 2>&1; then
+                php -l "$f" >/dev/null 2>&1 || { note "PHP SYNTAX ERROR: $f"; php -l "$f" >> "$M" 2>&1; BAD=1; }
+              fi
+              for cls in $(grep -hE '^use OPNsense\\' "$f" | sed -E 's/^use ([^ ;]+).*/\1/' | tr '\\' '/'); do
+                rel="${cls}.php"
+                [ -f "$APP/library/$rel" ] || [ -f "$APP/models/$rel" ] || [ -f "$APP/controllers/$rel" ] \
+                  || { note "MISSING CLASS: $cls (used in $f)"; BAD=1; }
+              done
+            done
+            if [ "$BAD" = 0 ]; then note "php check: OK (syntax checked: $(command -v php >/dev/null 2>&1 && echo yes || echo no))"; else exit 1; fi
 
             # 4. Дымовая проверка с настоящим Angie (не влияет на успех сборки пакета)
             note "== smoke"

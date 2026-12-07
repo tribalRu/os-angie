@@ -4,7 +4,7 @@ namespace OPNsense\Angie;
 
 use OPNsense\Base\BaseModel;
 use OPNsense\Base\Messages\Message;
-use OPNsense\Core\Util;
+use OPNsense\Firewall\Util;
 
 class Angie extends BaseModel
 {
