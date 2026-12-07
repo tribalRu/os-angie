@@ -3,7 +3,8 @@ name: build-plugin
 # Сборка пакета os-angie (плагин OPNsense) из opnsense-plugin/ с помощью Mk/plugins.mk
 # из opnsense/plugins и дымовая проверка с настоящим Angie.
 # Требует ранее собранный артефакт angie-pkg (workflow build-angie).
-# НЕ ПРОВЕРЕН: первый прогон покажет, чего не хватает (см. docs/TESTING.md).
+# Прогоны и результаты: docs/TESTING.md. Angie берётся из последнего успешного build-angie
+# (для актуальной версии запускайте build-angie с ports_ref=master).
 
 on:
   workflow_dispatch:
