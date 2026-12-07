@@ -58,3 +58,31 @@ service angie status ; sockstat -4l | grep -i angie   # служба не дол
 Открытый вопрос для VM: пакет `openssl35` есть в дереве портов OPNsense, но не в репозитории FreeBSD
 (там 3.5.x называется `openssl`, soname `libssl.so.17` совпадает). Нужно проверить, что `openssl35`
 доступен в репозитории OPNsense 26.7.10: `pkg search -x '^openssl35'`.
+
+## Этап 2. Приёмка плагина на тестовой OPNsense
+
+Нужен снимок VM. Два тестовых backend'а прямо на OPNsense (Python уже есть):
+
+```sh
+mkdir -p /tmp/b1 /tmp/b2; echo backend-1 > /tmp/b1/index.html; echo backend-2 > /tmp/b2/index.html
+python3 -m http.server 3000 --bind 127.0.0.1 -d /tmp/b1 &
+python3 -m http.server 3001 --bind 127.0.0.1 -d /tmp/b2 &
+```
+
+Настройки по умолчанию: слушает 127.0.0.1:8080, имя `app.opnsense.local`, backend 127.0.0.1:3000.
+Проверка запроса: `curl -si -H "Host: app.opnsense.local" http://127.0.0.1:8080/`.
+Состояние: `sockstat -4l | grep -i angie; service os_angie status; ls -l /usr/local/etc/angie/`.
+
+| # | Действие | Ожидание |
+|---|---|---|
+| 1 | После `pkg add`, до включения | `sockstat` без angie, `service os_angie status` — not running |
+| 2 | Включить, Save, Apply | curl возвращает `backend-1` |
+| 3 | backend порт 3001, Save, Apply | curl возвращает `backend-2` |
+| 4 | backend порт 3000, Save (без Apply) | curl по-прежнему `backend-2`; в UI предупреждение о неприменённых изменениях |
+| 5 | backend host `nonexistent.invalid`, Save, Apply | Apply сообщает ошибку (`host not found in upstream`), curl по-прежнему отвечает старым backend'ом, активный конфиг не изменён |
+| 6 | Отключить, Apply; занять порт: `python3 -m http.server 8080 --bind 127.0.0.1 &`; включить, Save, Apply | Apply с ошибкой (`Address already in use`), чужой процесс жив, ложного успеха нет |
+| 7 | Освободить порт, включить, Apply; затем отключить, Apply; `pgrep -lf angie`; перезагрузка с включённым и применённым | отключение гасит только os-angie; после перезагрузки состояние по последнему Apply |
+| 8 | `pkg delete os-angie` | `pgrep -lf angie` пуст, `/etc/rc.conf.d/os_angie` удалён, WebGUI и остальные службы работают |
+
+При ошибке приложить: действие, вывод UI, `tail -30 /var/log/angie/os-angie-error.log`,
+`ls -l /usr/local/etc/angie/ /etc/rc.conf.d/`, блок PHP Errors из окна ошибки (если был).
