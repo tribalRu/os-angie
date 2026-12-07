@@ -179,9 +179,52 @@ def save_applied_meta(cfg: dict) -> None:
         json.dump(cfg, f, indent=2)
 
 
+APPLY_LOG = "/var/log/angie/os-angie-apply.log"
+
+
+def summarize_angie_error(text: str) -> str:
+    """Keep only the meaningful [emerg]/[alert]/[crit] lines of angie output for the UI."""
+    lines = []
+    for raw in (text or "").splitlines():
+        line = raw.strip()
+        if re.search(r"\[(emerg|alert|crit)\]", line):
+            lines.append(re.sub(r"^angie:\s*", "", line))
+    return "; ".join(lines) if lines else (text or "").strip()
+
+
+def log_apply(message: str, detail: str = "") -> None:
+    try:
+        with open(APPLY_LOG, "a", encoding="utf-8") as f:
+            f.write(f"{message}\n{detail.strip()}\n---\n" if detail else f"{message}\n---\n")
+    except OSError:
+        pass
+
+
 def output_json(payload: dict) -> int:
     print(json.dumps(payload))
     return 0
+
+
+def handle_disable(cfg: dict) -> int:
+    """Apply with the service disabled.
+
+    Deliberately independent of the candidate check: a broken or unreachable backend setting
+    must never prevent stopping the managed instance. Only os-angie is stopped.
+    """
+    prev_rc = read_rc_enable()
+    write_rc_enable(False)
+    if is_running():
+        stop_res = run_cmd([RC_SCRIPT, "onestop"])
+        if is_running():
+            restore_rc_enable(prev_rc)
+            detail = (stop_res.stderr or stop_res.stdout or "").strip()
+            log_apply("Failed to stop os-angie", detail)
+            return output_json({
+                "status": "error",
+                "message": f"Failed to stop os-angie: {summarize_angie_error(detail)}",
+            })
+    save_applied_meta(cfg)
+    return output_json({"status": "ok", "message": "Configuration applied; managed Angie is disabled and stopped."})
 
 
 def handle_reconfigure() -> int:
@@ -192,6 +235,9 @@ def handle_reconfigure() -> int:
         cfg = read_saved_settings()
     except Exception as exc:
         return output_json({"status": "error", "message": f"Failed to read config.xml: {exc}"})
+
+    if not cfg["enabled"]:
+        return handle_disable(cfg)
 
     errors = validate_settings(cfg)
     if errors:
@@ -207,7 +253,9 @@ def handle_reconfigure() -> int:
     if test_res.returncode != 0:
         if os.path.exists(CANDIDATE_CONF):
             os.remove(CANDIDATE_CONF)
-        err_detail = (test_res.stderr or test_res.stdout or "angie -t failed").strip()
+        raw_detail = (test_res.stderr or test_res.stdout or "angie -t failed").strip()
+        log_apply("Candidate configuration check failed", raw_detail)
+        err_detail = summarize_angie_error(raw_detail)
         return output_json({
             "status": "error",
             "message": f"Candidate configuration check failed; active config unchanged: {err_detail}",
@@ -222,25 +270,7 @@ def handle_reconfigure() -> int:
     # Step 3: Atomically move candidate into active config
     os.replace(CANDIDATE_CONF, ACTIVE_CONF)
 
-    # Step 4: If disabled -> stop only managed os-angie
-    if not cfg["enabled"]:
-        write_rc_enable(False)
-        if is_running():
-            stop_res = run_cmd([RC_SCRIPT, "onestop"])
-            if stop_res.returncode != 0:
-                if had_active and os.path.exists(BACKUP_CONF):
-                    os.replace(BACKUP_CONF, ACTIVE_CONF)
-                restore_rc_enable(prev_rc)
-                return output_json({
-                    "status": "error",
-                    "message": f"Failed to stop os-angie: {(stop_res.stderr or stop_res.stdout).strip()}",
-                })
-        if os.path.exists(BACKUP_CONF):
-            os.remove(BACKUP_CONF)
-        save_applied_meta(cfg)
-        return output_json({"status": "ok", "message": "Configuration applied; managed Angie is disabled."})
-
-    # Step 5: Enabled -> start or reload, with full rollback on bind/start/reload error
+    # Step 4: Enabled -> start or reload, with full rollback on bind/start/reload error
     write_rc_enable(True)
     already_running = is_running()
     action_cmd = [RC_SCRIPT, "reload"] if already_running else [RC_SCRIPT, "start"]
@@ -253,7 +283,9 @@ def handle_reconfigure() -> int:
         elif not had_active and os.path.exists(ACTIVE_CONF):
             os.remove(ACTIVE_CONF)
         restore_rc_enable(prev_rc)
-        err_detail = (act_res.stderr or act_res.stdout or "Service activation failed").strip()
+        raw_detail = (act_res.stderr or act_res.stdout or "Service activation failed").strip()
+        log_apply("Service activation failed", raw_detail)
+        err_detail = summarize_angie_error(raw_detail)
         return output_json({
             "status": "error",
             "message": f"Service activation failed (previous configuration restored): {err_detail}",

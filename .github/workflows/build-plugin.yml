@@ -22,7 +22,7 @@ on:
   # пока файл не попал в основную ветку). Удалить после мёржа.
   push:
     branches: ["ci/build-plugin"]
-    paths: [".github/workflows/build-plugin.yml"]
+    paths: [".github/workflows/build-plugin.yml", "opnsense-plugin/**"]
 
 permissions:
   contents: read
@@ -161,6 +161,14 @@ jobs:
             sys.exit(bad)
             PY
             if [ "$BAD" = 0 ]; then note "php check: OK (syntax checked: $(command -v php >/dev/null 2>&1 && echo yes || echo no))"; else exit 1; fi
+
+            # 3b. Юнит-тесты скриптов (валидация, генерация конфига, Apply с подменой системы)
+            note "== unit tests"
+            if python3 -W ignore -m unittest discover -s "$WS/src/opnsense-plugin/tests" >> "$M" 2>&1; then
+              note "unit tests: OK"
+            else
+              note "UNIT TESTS FAILED"; exit 1
+            fi
 
             # 4. Дымовая проверка с настоящим Angie (не влияет на успех сборки пакета)
             note "== smoke"
