@@ -141,6 +141,25 @@ jobs:
                   || { note "MISSING CLASS: $cls (used in $f)"; BAD=1; }
               done
             done
+            # Поля форм должны существовать в модели и начинаться с internalModelName контроллера
+            python3 - "$PLUG" <<'PY' >> "$M" 2>&1 || BAD=1
+            import sys, re, glob
+            import xml.etree.ElementTree as ET
+            plug = sys.argv[1]
+            ctl = open(plug + "/controllers/OPNsense/Angie/Api/SettingsController.php").read()
+            prefix = re.search(r"internalModelName\s*=\s*'([^']+)'", ctl).group(1)
+            items = ET.parse(plug + "/models/OPNsense/Angie/Angie.xml").getroot().find("items")
+            bad = 0
+            for f in glob.glob(plug + "/controllers/OPNsense/Angie/forms/*.xml"):
+                for el in ET.parse(f).getroot().iter("id"):
+                    parts = el.text.split(".")
+                    node = items
+                    for p in parts[1:]:
+                        node = node.find(p) if node is not None else None
+                    if parts[0] != prefix or node is None:
+                        print("FORM FIELD MISMATCH:", f, el.text); bad = 1
+            sys.exit(bad)
+            PY
             if [ "$BAD" = 0 ]; then note "php check: OK (syntax checked: $(command -v php >/dev/null 2>&1 && echo yes || echo no))"; else exit 1; fi
 
             # 4. Дымовая проверка с настоящим Angie (не влияет на успех сборки пакета)
