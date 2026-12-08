@@ -1,0 +1,27 @@
+{
+ "max_length": 8192,
+ "denied": [
+  "load_module",
+  "include",
+  "user",
+  "pid",
+  "daemon",
+  "lock_file",
+  "working_directory",
+  "env",
+  "thread_pool",
+  "ssl_certificate",
+  "ssl_certificate_key"
+ ],
+ "log_dir": "/var/log/angie/",
+ "log_directives": [
+  "access_log",
+  "error_log"
+ ],
+ "contexts": [
+  "main",
+  "http",
+  "site",
+  "route"
+ ]
+}
