@@ -1,6 +1,5 @@
 import express from 'express';
 import type { Request, Response } from 'express';
-import { createServer as createViteServer } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -52,7 +51,7 @@ function createInitialState(): ServerState {
     angieVersion: '1.12.4',
     configPath: '/usr/local/etc/angie/os-angie.conf',
     pidFile: '/var/run/os-angie.pid',
-    rcScript: '/usr/local/etc/rc.d/os-angie',
+    rcScript: '/usr/local/etc/rc.d/os_angie',
   };
   const simulationFlags: SimulationFlags = {
     occupyPort8080: false,
@@ -90,7 +89,7 @@ function createInitialState(): ServerState {
       id: 'init-1',
       timestamp: new Date().toISOString(),
       action: 'reinstall',
-      command: 'pkg add ./angie-1.12.4.pkg && service os-angie status',
+      command: 'pkg add ./angie-1.12.4.pkg && service os_angie status',
       exitCode: 0,
       output: 'angie_enable: NO -> os-angie is not running (no listening port opened).',
     },
@@ -440,7 +439,7 @@ function registerApiRoutes(app: express.Express) {
 
       appendHistory(
         'apply',
-        'angie -t && service os-angie stop',
+        'angie -t && service os_angie stop',
         0,
         wasRunning
           ? 'Stopped managed os-angie instance. Other OPNsense services (lighttpd, os-nginx) untouched.'
@@ -460,8 +459,8 @@ function registerApiRoutes(app: express.Express) {
     if (conflict) {
       const bindErr = `angie: [emerg] bind() to ${candidate.listenAddress}:${candidate.listenPort} failed (48: Address already in use by PID ${conflict.pid} [${conflict.name}])`;
       const actionCmd = state.serviceState.running
-        ? 'angie -t && service os-angie reload'
-        : 'angie -t && service os-angie start';
+        ? 'angie -t && service os_angie reload'
+        : 'angie -t && service os_angie start';
 
       appendHistory(
         'apply',
@@ -496,8 +495,8 @@ function registerApiRoutes(app: express.Express) {
     appendHistory(
       'apply',
       wasRunning
-        ? 'angie -t -c os-angie.conf.candidate && mv os-angie.conf.candidate os-angie.conf && service os-angie reload'
-        : 'angie -t -c os-angie.conf.candidate && mv os-angie.conf.candidate os-angie.conf && service os-angie start',
+        ? 'angie -t -c os-angie.conf.candidate && mv os-angie.conf.candidate os-angie.conf && service os_angie reload'
+        : 'angie -t -c os-angie.conf.candidate && mv os-angie.conf.candidate os-angie.conf && service os_angie start',
       0,
       wasRunning
         ? `Syntax OK. Reloaded managed Angie (PID ${state.serviceState.pid}) on ${candidate.listenAddress}:${candidate.listenPort} -> ${candidate.backendHost}:${candidate.backendPort}.`
@@ -704,7 +703,7 @@ function registerApiRoutes(app: express.Express) {
           state.serviceState.activeListenPort = null;
           appendHistory(
             'reboot',
-            'shutdown -r now && service os-angie start',
+            'shutdown -r now && service os_angie start',
             1,
             `VM rebooted. Boot start failed: port ${bootCfg.listenAddress}:${bootCfg.listenPort} occupied by ${conflict.name}.`,
           );
@@ -722,7 +721,7 @@ function registerApiRoutes(app: express.Express) {
         state.serviceState.startedAt = new Date().toISOString();
         appendHistory(
           'reboot',
-          'shutdown -r now && service os-angie status',
+          'shutdown -r now && service os_angie status',
           0,
           `VM rebooted. Restored state from last applied config: os-angie running (PID ${state.serviceState.pid}) on ${bootCfg.listenAddress}:${bootCfg.listenPort}.`,
         );
@@ -733,7 +732,7 @@ function registerApiRoutes(app: express.Express) {
         state.serviceState.activeListenPort = null;
         appendHistory(
           'reboot',
-          'shutdown -r now && service os-angie status',
+          'shutdown -r now && service os_angie status',
           0,
           'VM rebooted. Restored state from last applied config: os-angie remains stopped.',
         );
@@ -874,6 +873,7 @@ async function startServer() {
 
   const isProd = process.env.NODE_ENV === 'production';
   if (!isProd) {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',

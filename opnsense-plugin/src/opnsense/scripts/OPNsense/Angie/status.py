@@ -6,22 +6,15 @@ import os
 import subprocess
 import sys
 
-from reconfigure import read_saved_settings
+from reconfigure import read_applied_meta, read_saved_settings
 
 RC_SCRIPT = "/usr/local/etc/rc.d/os_angie"
 PIDFILE = "/var/run/os-angie.pid"
-APPLIED_META = "/usr/local/etc/angie/os-angie.applied.json"
 
 
 def main() -> int:
     saved = read_saved_settings()
-    applied = None
-    if os.path.exists(APPLIED_META):
-        try:
-            with open(APPLIED_META, "r", encoding="utf-8") as f:
-                applied = json.load(f)
-        except Exception:
-            applied = None
+    applied = read_applied_meta()
 
     proc = subprocess.run([RC_SCRIPT, "onestatus"], capture_output=True, text=True, check=False)
     running = proc.returncode == 0

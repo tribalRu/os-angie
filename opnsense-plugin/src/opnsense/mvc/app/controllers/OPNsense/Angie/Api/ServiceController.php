@@ -48,23 +48,33 @@ class ServiceController extends ApiControllerBase
         return $decoded;
     }
 
-    public function startAction()
+    private function runAction(string $action)
     {
         if (!$this->request->isPost()) {
             return ['status' => 'error', 'message' => gettext('POST request required')];
         }
         $backend = new Backend();
-        $raw = trim($backend->configdRun('angie start'));
-        return json_decode($raw, true) ?: ['status' => 'error', 'raw' => $raw];
+        $raw = trim($backend->configdRun($action));
+        $decoded = json_decode($raw, true);
+        if (!is_array($decoded)) {
+            $this->response->setStatusCode(500, 'Internal Server Error');
+            return ['status' => 'error', 'message' => gettext('Invalid response from configd.'), 'raw' => $raw];
+        }
+        if (($decoded['status'] ?? 'error') !== 'ok') {
+            $this->response->setStatusCode(422, 'Unprocessable Entity');
+        }
+        return $decoded;
     }
 
+    // Runtime-only: starts the LAST APPLIED configuration, never applies saved drafts.
+    public function startAction()
+    {
+        return $this->runAction('angie start');
+    }
+
+    // Runtime-only stop of the managed instance; boot state still follows the last Apply.
     public function stopAction()
     {
-        if (!$this->request->isPost()) {
-            return ['status' => 'error', 'message' => gettext('POST request required')];
-        }
-        $backend = new Backend();
-        $raw = trim($backend->configdRun('angie stop'));
-        return json_decode($raw, true) ?: ['status' => 'error', 'raw' => $raw];
+        return $this->runAction('angie stop');
     }
 }

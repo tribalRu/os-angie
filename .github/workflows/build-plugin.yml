@@ -1,0 +1,229 @@
+name: build-plugin
+
+# Сборка пакета os-angie (плагин OPNsense) из opnsense-plugin/ с помощью Mk/plugins.mk
+# из opnsense/plugins и дымовая проверка с настоящим Angie.
+# Требует ранее собранный артефакт angie-pkg (workflow build-angie).
+# Включает статическую проверку PHP (синтаксис, классы из opnsense/core).
+# Прогоны и результаты: docs/TESTING.md. Angie берётся из последнего успешного build-angie
+# (для актуальной версии запускайте build-angie с ports_ref=master).
+
+on:
+  workflow_dispatch:
+    inputs:
+      plugins_ref:
+        description: "Тег или ветка opnsense/plugins"
+        required: true
+        default: "26.7.10"
+      angie_run_id:
+        description: "ID прогона build-angie с артефактом angie-pkg (пусто = последний успешный)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      # actions/checkout не используется: репозиторий в формате SHA-256, checkout его не скачивает.
+      - name: Получить исходники плагина (архив через API)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p src
+          gh api "/repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" > src.tgz
+          tar -xzf src.tgz -C src --strip-components=1
+          ls -la src/opnsense-plugin
+
+      - name: Скачать angie-pkg
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.angie_run_id }}
+        run: |
+          id="$RUN_ID"
+          if [ -z "$id" ]; then
+            id="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow build-angie.yml \
+              --status success --limit 1 --json databaseId --jq '.[0].databaseId')"
+          fi
+          test -n "$id"
+          echo "angie run: $id"
+          gh run download "$id" --repo "$GITHUB_REPOSITORY" -n angie-pkg -D pkgin
+          ls -la pkgin
+
+      - name: Сборка os-angie во FreeBSD 15
+        uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1
+        env:
+          PLUGINS_REF: ${{ inputs.plugins_ref || '26.7.10' }}
+        with:
+          release: "15.0"
+          usesh: true
+          mem: 4096
+          envs: "PLUGINS_REF"
+          prepare: |
+            pkg install -y git python3 pcre2
+            pkg install -y php83 || true
+          run: |
+            set -eu
+            WS="$PWD"
+            mkdir -p "$WS/out"
+            M="$WS/out/meta.txt"
+            : > "$M"
+            note() { printf '%s\n' "$*" >> "$M"; }
+
+            # 0. Диагностика: откуда брать openssl35 (нужен angie: libssl.so.17)
+            note "== openssl diag"
+            # В репозитории FreeBSD openssl35 нет: 3.5.x называется просто "openssl".
+            # Для дымового теста подставляем его (только в этой VM, не в пакет).
+            if pkg install -y openssl >> "$M" 2>&1; then note "pkg install openssl (FreeBSD 3.5.x): OK"; else note "pkg install openssl: FAILED"; fi
+            find /usr/local/lib -name 'libssl.so*' -o -name 'libcrypto.so*' >> "$M" 2>&1 || true
+            pkg -vv 2>&1 | grep -A6 -E '^Repositories' >> "$M" || true
+
+            # 1. Зависимость плагина: пакет angie (make package проверяет его через pkg query)
+            ANGIE_PKG="$(ls "$WS"/pkgin/angie-*.pkg | head -1)"
+            pkg add "$ANGIE_PKG" || pkg add -M "$ANGIE_PKG"
+            pkg info angie
+
+            # 2. Дерево плагинов и наш плагин в www/angie
+            git clone --depth 1 --branch "$PLUGINS_REF" https://github.com/opnsense/plugins /tmp/plugins
+            note "$(git -C /tmp/plugins log -1 --format='plugins: %H %cd')"
+            mkdir -p /tmp/plugins/www/angie
+            cp -Rp "$WS"/src/opnsense-plugin/. /tmp/plugins/www/angie/
+
+            # 3. Сборка пакета
+            cd /tmp/plugins/www/angie
+            if ! make package > /tmp/make.log 2>&1; then
+              note "MAKE PACKAGE FAILED"
+              tail -80 /tmp/make.log >> "$M"
+              cat /tmp/make.log
+              exit 1
+            fi
+            tail -15 /tmp/make.log
+            PKG="$(ls /tmp/plugins/www/angie/work/pkg/os-angie-*.pkg | head -1)"
+            cp "$PKG" "$WS/out/"
+            F="$(basename "$PKG")"
+
+            note "== info";  pkg info -F "$PKG" >> "$M"
+            note "== sha256"; sha256 "$WS/out/$F" >> "$M"
+            note "== deps";  pkg info -d -F "$PKG" >> "$M"
+            note "== files"; pkg info -l -F "$PKG" >> "$M"
+            note "== modes (rc.d / scripts)"
+            tar -tvf "$PKG" 2>/dev/null | grep -E 'rc\.d/os_angie|scripts/OPNsense/Angie' >> "$M" || true
+            note "== scripts in +MANIFEST"
+            tar -xOf "$PKG" +MANIFEST 2>/dev/null | python3 -c '
+            import sys, json
+            m = json.load(sys.stdin)
+            for k, v in (m.get("scripts") or {}).items():
+                print("[" + k + "]"); print(v)
+            ' >> "$M" 2>&1 || note "(cannot read +MANIFEST)"
+
+            # 3a. Статическая проверка PHP: синтаксис и существование классов в opnsense/core
+            note "== php check"
+            git clone --depth 1 --branch "$PLUGINS_REF" https://github.com/opnsense/core /tmp/core >/dev/null 2>&1 \
+              || git clone --depth 1 https://github.com/opnsense/core /tmp/core >/dev/null 2>&1
+            APP=/tmp/core/src/opnsense/mvc/app
+            PLUG=/tmp/plugins/www/angie/src/opnsense/mvc/app
+            BAD=0
+            for f in $(find "$PLUG" -name '*.php'); do
+              if command -v php >/dev/null 2>&1; then
+                php -l "$f" >/dev/null 2>&1 || { note "PHP SYNTAX ERROR: $f"; php -l "$f" >> "$M" 2>&1; BAD=1; }
+              fi
+              for cls in $(grep -hE '^use OPNsense\\' "$f" | sed -E 's/^use ([^ ;]+).*/\1/' | tr '\\' '/'); do
+                rel="${cls}.php"
+                [ -f "$APP/library/$rel" ] || [ -f "$APP/models/$rel" ] || [ -f "$APP/controllers/$rel" ] \
+                  || { note "MISSING CLASS: $cls (used in $f)"; BAD=1; }
+              done
+            done
+            # Поля форм должны существовать в модели и начинаться с internalModelName контроллера
+            python3 - "$PLUG" <<'PY' >> "$M" 2>&1 || BAD=1
+            import sys, re, glob
+            import xml.etree.ElementTree as ET
+            plug = sys.argv[1]
+            ctl = open(plug + "/controllers/OPNsense/Angie/Api/SettingsController.php").read()
+            prefix = re.search(r"internalModelName\s*=\s*'([^']+)'", ctl).group(1)
+            items = ET.parse(plug + "/models/OPNsense/Angie/Angie.xml").getroot().find("items")
+            bad = 0
+            for f in glob.glob(plug + "/controllers/OPNsense/Angie/forms/*.xml"):
+                for el in ET.parse(f).getroot().iter("id"):
+                    parts = el.text.split(".")
+                    node = items
+                    for p in parts[1:]:
+                        node = node.find(p) if node is not None else None
+                    if parts[0] != prefix or node is None:
+                        print("FORM FIELD MISMATCH:", f, el.text); bad = 1
+            sys.exit(bad)
+            PY
+            if [ "$BAD" = 0 ]; then note "php check: OK (syntax checked: $(command -v php >/dev/null 2>&1 && echo yes || echo no))"; else exit 1; fi
+
+            # 3b. Юнит-тесты скриптов (валидация, генерация конфига, Apply с подменой системы)
+            note "== unit tests"
+            if python3 -W ignore -m unittest discover -s "$WS/src/opnsense-plugin/tests" >> "$M" 2>&1; then
+              note "unit tests: OK"
+            else
+              note "UNIT TESTS FAILED"; exit 1
+            fi
+
+            # 4. Дымовая проверка с настоящим Angie (не влияет на успех сборки пакета)
+            note "== smoke"
+            set +e
+            note "-- libs"
+            pkg query '%n-%v' openssl35 pcre2 angie >> "$M" 2>&1
+            ldconfig -m /usr/local/lib >> "$M" 2>&1
+            ldd "$(command -v angie)" >> "$M" 2>&1
+            note "-- tests"
+            SRC=/tmp/plugins/www/angie/src/opnsense/scripts/OPNsense/Angie
+            mkdir -p /var/log/angie
+            python3 - "$SRC" <<'PY' >> "$M" 2>&1
+            import sys
+            sys.path.insert(0, sys.argv[1])
+            import reconfigure as r
+            base = {"enabled": True, "listen_address": "127.0.0.1", "listen_port": 18080,
+                    "server_name": "app.test", "backend_host": "127.0.0.1", "backend_port": 3000}
+            for name, port in (("a", 18080), ("b", 18081)):
+                open(f"/tmp/smoke-{name}.conf", "w").write(r.render_angie_conf({**base, "listen_port": port}))
+            print("generated smoke-a.conf, smoke-b.conf")
+            PY
+            for n in a b; do
+              sed -i '' "s#/var/run/os-angie.pid#/var/run/smoke-$n.pid#" /tmp/smoke-$n.conf
+            done
+            angie -t -c /tmp/smoke-a.conf >> "$M" 2>&1; note "angie -t (valid config) rc=$?"
+            printf 'worker_processes 1;\nbogus_directive on;\nevents {}\n' > /tmp/bad.conf
+            angie -t -c /tmp/bad.conf >> "$M" 2>&1; note "angie -t (invalid config) rc=$? (expect non-zero)"
+            angie -c /tmp/smoke-a.conf; note "start on free port rc=$?"
+            sleep 1
+            sockstat -4l | grep ':18080' >> "$M" 2>&1; note "listening 18080 grep rc=$?"
+            angie -c /tmp/smoke-a.conf -s stop; note "stop rc=$?"
+            sleep 1
+            (nc -l 127.0.0.1 18081 </dev/null >/dev/null 2>&1 &)
+            sleep 1
+            angie -c /tmp/smoke-b.conf >> "$M" 2>&1; note "start on OCCUPIED port rc=$? (expect non-zero)"
+            sockstat -4l | grep ':18081' >> "$M" 2>&1
+            pkill nc
+            true
+
+      - name: Отчёт
+        if: always()
+        run: |
+          emit() { # title file
+            body="$(sed -e 's/%/%25/g' -e 's/\r/%0D/g' "$2" | awk 'BEGIN{ORS="%0A"} {print}')"
+            echo "::notice title=$1::${body}"
+          }
+          if [ -f out/meta.txt ]; then
+            awk '/^== php check/{f=1} !f' out/meta.txt > out/part1.txt
+            awk '/^== php check/{f=1} /^== smoke/{f=0} f' out/meta.txt > out/part2.txt
+            awk '/^== smoke/{f=1} f' out/meta.txt > out/part3.txt
+            emit "os-angie-pkg meta" out/part1.txt
+            emit "os-angie-pkg php-check" out/part2.txt
+            emit "os-angie-pkg smoke" out/part3.txt
+          else
+            echo "::warning title=os-angie-pkg meta::out/meta.txt not found"
+          fi
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: os-angie-pkg
+          path: out/
+          if-no-files-found: warn

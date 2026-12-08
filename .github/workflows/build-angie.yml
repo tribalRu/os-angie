@@ -20,9 +20,9 @@ jobs:
     timeout-minutes: 90
     steps:
       # checkout не нужен: сборка не использует файлы репозитория (порты клонируются внутри VM).
-      # TODO: закрепить action на SHA коммита после первого успешного прогона
+      # actions закреплены на SHA тегов v1 / v4
       - name: Сборка angie во FreeBSD 15
-        uses: vmactions/freebsd-vm@v1
+        uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1
         env:
           PORTS_REF: ${{ inputs.ports_ref }}
         with:
@@ -65,8 +65,28 @@ jobs:
             echo "== files"; pkg info -l -F "$F"
             sha256 "$F" | tee "$F.sha256"
 
-      - uses: actions/upload-artifact@v4
+            # Краткий отчёт для шага «Отчёт» (читается через аннотации, без скачивания логов)
+            {
+              git -C /tmp/ports log -1 --format='ports: %H %cd'
+              grep -E '^(ANGIE_VERSION|ANGIE_PORTREVISION)=' /tmp/ports/www/angie/Makefile
+              echo "== info";  pkg info -F "$F"
+              echo "== deps";  pkg info -d -F "$F"
+              echo "== files"; pkg info -l -F "$F"
+              echo "== sha256"; cat "$F.sha256"
+            } > meta.txt
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: angie-pkg
           path: out/
           if-no-files-found: error
+
+      - name: Отчёт
+        if: always()
+        run: |
+          if [ -f out/meta.txt ]; then
+            body="$(sed -e 's/%/%25/g' -e 's/\r/%0D/g' out/meta.txt | awk 'BEGIN{ORS="%0A"} {print}')"
+            echo "::notice title=angie-pkg meta::${body}"
+          else
+            echo "::warning title=angie-pkg meta::out/meta.txt not found"
+          fi
