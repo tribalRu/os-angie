@@ -188,7 +188,9 @@ def summarize_angie_error(text: str) -> str:
     for raw in (text or "").splitlines():
         line = raw.strip()
         if re.search(r"\[(emerg|alert|crit)\]", line):
-            lines.append(re.sub(r"^angie:\s*", "", line))
+            line = re.sub(r"^angie:\s*", "", line)
+            if line not in lines:  # angie retries bind() several times; show each message once
+                lines.append(line)
     return "; ".join(lines) if lines else (text or "").strip()
 
 

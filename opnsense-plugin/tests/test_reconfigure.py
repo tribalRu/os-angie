@@ -167,5 +167,12 @@ class SummarizeTest(unittest.TestCase):
         raw = "angie: the file x syntax is ok\nangie: [emerg] host not found in upstream \"a\" in x:19\nangie: test failed"
         self.assertEqual(r.summarize_angie_error(raw), 'host not found in upstream "a" in x:19'.replace("host", "[emerg] host"))
 
+    def test_repeated_bind_errors_collapse(self):
+        line = "angie: [emerg] bind() to 127.0.0.1:3000 failed (48: Address already in use)\n"
+        raw = line * 5 + "angie: [emerg] still could not bind()\nrc.d: WARNING: failed to start"
+        self.assertEqual(
+            r.summarize_angie_error(raw),
+            "[emerg] bind() to 127.0.0.1:3000 failed (48: Address already in use); [emerg] still could not bind()")
+
     def test_fallback_to_raw(self):
         self.assertEqual(r.summarize_angie_error("something odd"), "something odd")
