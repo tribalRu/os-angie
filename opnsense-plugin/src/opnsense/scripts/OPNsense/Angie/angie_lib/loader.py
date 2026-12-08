@@ -1,5 +1,6 @@
 """Load the plugin settings from config.xml into plain dicts (see docs plan, Task 3)."""
 
+import os
 import xml.etree.ElementTree as ET
 
 HTTP_DEFAULTS = {
@@ -106,7 +107,8 @@ def _load_header(node):
 
 
 def load_config(xml_path):
-    root = ET.parse(xml_path).getroot()
+    """A missing file is treated like an empty configuration (all defaults, disabled)."""
+    root = ET.parse(xml_path).getroot() if os.path.exists(xml_path) else ET.Element("opnsense")
     angie = root.find("./OPNsense/Angie")
     sites = {}
     for node in _children(angie.find("sites") if angie is not None else None, "site"):
