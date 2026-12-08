@@ -1,0 +1,24 @@
+{
+ "cfg": {
+  "enabled": true,
+  "http": {
+   "worker_processes": "auto",
+   "worker_connections": 1024,
+   "keepalive_timeout": "65",
+   "client_max_body_size": "1m",
+   "server_tokens": false,
+   "gzip": false,
+   "extra": ""
+  },
+  "sites": [],
+  "modules": [
+   {
+    "file": "ghost.so",
+    "enabled": true,
+    "order": 1
+   }
+  ]
+ },
+ "available_modules": [],
+ "error": "not installed"
+}

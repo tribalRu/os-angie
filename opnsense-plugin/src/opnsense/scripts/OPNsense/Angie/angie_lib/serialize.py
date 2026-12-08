@@ -151,3 +151,41 @@ def location_path(value, match):
     if not value or _has_control(value):
         raise UnsafeValue("invalid regular expression")
     return _escape(value)
+
+
+_HEADER_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,63}$")
+_TARGET_RE = re.compile(
+    r"^(https?)://(\[[0-9A-Fa-f:.]+\]|[^/:\s\[\]]+)(?::(\d{1,5}))?(/[A-Za-z0-9._~%/@:+,=-]*)?$"
+)
+
+
+def header_name(value):
+    value = _require_str(value, "header name")
+    if not _HEADER_NAME_RE.match(value):
+        raise UnsafeValue(f"invalid header name: {value!r}")
+    return value
+
+
+def proxy_target(value):
+    """http(s)://host[:port][/path] for proxy_pass (no query string)."""
+    value = _require_str(value, "target URL")
+    m = _TARGET_RE.match(value)
+    if not m:
+        raise UnsafeValue(f"invalid target URL: {value!r}")
+    scheme, host, port_text, path = m.groups()
+    result = f"{scheme}://{url_host(host)}"
+    if port_text is not None:
+        result += f":{port(port_text)}"
+    return result + (path or "")
+
+
+def status_code(value):
+    if isinstance(value, bool):
+        raise UnsafeValue("invalid status code")
+    if isinstance(value, str):
+        if not value.isascii() or not value.isdigit():
+            raise UnsafeValue(f"invalid status code: {value!r}")
+        value = int(value)
+    if not isinstance(value, int) or not 100 <= value <= 599:
+        raise UnsafeValue(f"invalid status code: {value!r}")
+    return value

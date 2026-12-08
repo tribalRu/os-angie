@@ -514,5 +514,152 @@
    "regex"
   ],
   "error": true
+ },
+ {
+  "fn": "header_name",
+  "args": [
+   "X-Real-IP"
+  ],
+  "out": "X-Real-IP"
+ },
+ {
+  "fn": "header_name",
+  "args": [
+   "X Real"
+  ],
+  "error": true
+ },
+ {
+  "fn": "header_name",
+  "args": [
+   "X:Y"
+  ],
+  "error": true
+ },
+ {
+  "fn": "header_name",
+  "args": [
+   ""
+  ],
+  "error": true
+ },
+ {
+  "fn": "header_name",
+  "args": [
+   "X-A;"
+  ],
+  "error": true
+ },
+ {
+  "fn": "proxy_target",
+  "args": [
+   "http://10.0.0.5:3000"
+  ],
+  "out": "http://10.0.0.5:3000"
+ },
+ {
+  "fn": "proxy_target",
+  "args": [
+   "https://Backend.LAN/app/"
+  ],
+  "out": "https://backend.lan/app/"
+ },
+ {
+  "fn": "proxy_target",
+  "args": [
+   "http://[fd00::5]:80"
+  ],
+  "out": "http://[fd00::5]:80"
+ },
+ {
+  "fn": "proxy_target",
+  "args": [
+   "ftp://x"
+  ],
+  "error": true
+ },
+ {
+  "fn": "proxy_target",
+  "args": [
+   "http://x;"
+  ],
+  "error": true
+ },
+ {
+  "fn": "proxy_target",
+  "args": [
+   "http://x y"
+  ],
+  "error": true
+ },
+ {
+  "fn": "proxy_target",
+  "args": [
+   "http://"
+  ],
+  "error": true
+ },
+ {
+  "fn": "proxy_target",
+  "args": [
+   "http://x:99999"
+  ],
+  "error": true
+ },
+ {
+  "fn": "proxy_target",
+  "args": [
+   "http://x/a b"
+  ],
+  "error": true
+ },
+ {
+  "fn": "proxy_target",
+  "args": [
+   "http://x/a?b=1"
+  ],
+  "error": true
+ },
+ {
+  "fn": "status_code",
+  "args": [
+   "301"
+  ],
+  "out": 301
+ },
+ {
+  "fn": "status_code",
+  "args": [
+   200
+  ],
+  "out": 200
+ },
+ {
+  "fn": "status_code",
+  "args": [
+   "99"
+  ],
+  "error": true
+ },
+ {
+  "fn": "status_code",
+  "args": [
+   "600"
+  ],
+  "error": true
+ },
+ {
+  "fn": "status_code",
+  "args": [
+   "30x"
+  ],
+  "error": true
+ },
+ {
+  "fn": "status_code",
+  "args": [
+   true
+  ],
+  "error": true
  }
 ]

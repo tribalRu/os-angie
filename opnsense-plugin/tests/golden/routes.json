@@ -1,0 +1,204 @@
+{
+ "cfg": {
+  "enabled": true,
+  "http": {
+   "worker_processes": "auto",
+   "worker_connections": 1024,
+   "keepalive_timeout": "65",
+   "client_max_body_size": "1m",
+   "server_tokens": false,
+   "gzip": false,
+   "extra": ""
+  },
+  "sites": [
+   {
+    "uuid": "aaaaaaaa-0000-4000-8000-000000000001",
+    "enabled": true,
+    "name": "web",
+    "hostnames": [
+     "app.example.com"
+    ],
+    "listen": [
+     "0.0.0.0:80"
+    ],
+    "default_server": false,
+    "algorithm": "round_robin",
+    "keepalive": 8,
+    "extra": "",
+    "backends": [
+     {
+      "host": "10.0.0.5",
+      "port": 3000,
+      "weight": 1,
+      "max_fails": 1,
+      "fail_timeout": "10s",
+      "backup": false,
+      "down": false
+     }
+    ],
+    "routes": [
+     {
+      "uuid": "cccccccc-0000-4000-8000-000000000001",
+      "enabled": true,
+      "match": "prefix",
+      "path": "/api/",
+      "action": "proxy",
+      "target": "",
+      "target_site": "aaaaaaaa-0000-4000-8000-000000000002",
+      "websocket": true,
+      "host_header": "backend",
+      "custom_host": "",
+      "read_timeout": "120s",
+      "send_timeout": "30s",
+      "buffering": false,
+      "client_max_body_size": "100m",
+      "extra": "proxy_redirect off;"
+     },
+     {
+      "uuid": "cccccccc-0000-4000-8000-000000000002",
+      "enabled": true,
+      "match": "exact",
+      "path": "/healthz",
+      "action": "return",
+      "target": "200 ok",
+      "target_site": "",
+      "websocket": false,
+      "host_header": "client",
+      "custom_host": "",
+      "read_timeout": "60s",
+      "send_timeout": "60s",
+      "buffering": true,
+      "client_max_body_size": "",
+      "extra": ""
+     },
+     {
+      "uuid": "cccccccc-0000-4000-8000-000000000003",
+      "enabled": true,
+      "match": "prefix",
+      "path": "/old/",
+      "action": "redirect",
+      "target": "https://example.com/new/",
+      "target_site": "",
+      "websocket": false,
+      "host_header": "client",
+      "custom_host": "",
+      "read_timeout": "60s",
+      "send_timeout": "60s",
+      "buffering": true,
+      "client_max_body_size": "",
+      "extra": ""
+     },
+     {
+      "uuid": "cccccccc-0000-4000-8000-000000000004",
+      "enabled": true,
+      "match": "prefix",
+      "path": "/static/",
+      "action": "static",
+      "target": "/usr/local/www/static",
+      "target_site": "",
+      "websocket": false,
+      "host_header": "client",
+      "custom_host": "",
+      "read_timeout": "60s",
+      "send_timeout": "60s",
+      "buffering": true,
+      "client_max_body_size": "",
+      "extra": ""
+     },
+     {
+      "uuid": "cccccccc-0000-4000-8000-000000000005",
+      "enabled": true,
+      "match": "prefix",
+      "path": "/ext/",
+      "action": "proxy",
+      "target": "https://ext.example.org:8443/base/",
+      "target_site": "",
+      "websocket": false,
+      "host_header": "custom",
+      "custom_host": "app.internal",
+      "read_timeout": "60s",
+      "send_timeout": "60s",
+      "buffering": true,
+      "client_max_body_size": "",
+      "extra": ""
+     },
+     {
+      "uuid": "cccccccc-0000-4000-8000-000000000006",
+      "enabled": false,
+      "match": "prefix",
+      "path": "/off/",
+      "action": "proxy",
+      "target": "",
+      "target_site": "",
+      "websocket": false,
+      "host_header": "client",
+      "custom_host": "",
+      "read_timeout": "60s",
+      "send_timeout": "60s",
+      "buffering": true,
+      "client_max_body_size": "",
+      "extra": ""
+     }
+    ],
+    "headers": [
+     {
+      "route": "",
+      "direction": "request",
+      "name": "X-Real-IP",
+      "value": "$remote_addr"
+     },
+     {
+      "route": "",
+      "direction": "response",
+      "name": "X-Frame-Options",
+      "value": "DENY"
+     },
+     {
+      "route": "cccccccc-0000-4000-8000-000000000002",
+      "direction": "response",
+      "name": "Cache-Control",
+      "value": "no-store"
+     }
+    ]
+   },
+   {
+    "uuid": "aaaaaaaa-0000-4000-8000-000000000002",
+    "enabled": true,
+    "name": "api",
+    "hostnames": [
+     "api.example.com"
+    ],
+    "listen": [
+     "0.0.0.0:80"
+    ],
+    "default_server": false,
+    "algorithm": "least_conn",
+    "keepalive": 0,
+    "extra": "",
+    "backends": [
+     {
+      "host": "10.0.1.5",
+      "port": 8080,
+      "weight": 1,
+      "max_fails": 1,
+      "fail_timeout": "10s",
+      "backup": false,
+      "down": false
+     },
+     {
+      "host": "10.0.1.6",
+      "port": 8080,
+      "weight": 1,
+      "max_fails": 1,
+      "fail_timeout": "10s",
+      "backup": false,
+      "down": false
+     }
+    ],
+    "routes": [],
+    "headers": []
+   }
+  ],
+  "modules": []
+ }
+}
