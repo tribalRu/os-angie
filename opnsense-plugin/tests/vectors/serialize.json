@@ -1,0 +1,518 @@
+[
+ {
+  "fn": "hostname",
+  "args": [
+   "App.Example.COM"
+  ],
+  "out": "app.example.com"
+ },
+ {
+  "fn": "hostname",
+  "args": [
+   "*.example.com"
+  ],
+  "out": "*.example.com"
+ },
+ {
+  "fn": "hostname",
+  "args": [
+   "example.*"
+  ],
+  "out": "example.*"
+ },
+ {
+  "fn": "hostname",
+  "args": [
+   "_"
+  ],
+  "out": "_"
+ },
+ {
+  "fn": "hostname",
+  "args": [
+   "xn--e1afmkfd.xn--p1ai"
+  ],
+  "out": "xn--e1afmkfd.xn--p1ai"
+ },
+ {
+  "fn": "hostname",
+  "args": [
+   "a;b"
+  ],
+  "error": true
+ },
+ {
+  "fn": "hostname",
+  "args": [
+   "a b"
+  ],
+  "error": true
+ },
+ {
+  "fn": "hostname",
+  "args": [
+   ""
+  ],
+  "error": true
+ },
+ {
+  "fn": "hostname",
+  "args": [
+   "пример.рф"
+  ],
+  "error": true
+ },
+ {
+  "fn": "hostname",
+  "args": [
+   "a{b}.com"
+  ],
+  "error": true
+ },
+ {
+  "fn": "hostname",
+  "args": [
+   "-a.com"
+  ],
+  "error": true
+ },
+ {
+  "fn": "hostname",
+  "args": [
+   "a..com"
+  ],
+  "error": true
+ },
+ {
+  "fn": "hostname",
+  "args": [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.com"
+  ],
+  "error": true
+ },
+ {
+  "fn": "listen",
+  "args": [
+   "80"
+  ],
+  "out": "80"
+ },
+ {
+  "fn": "listen",
+  "args": [
+   "0.0.0.0:80"
+  ],
+  "out": "0.0.0.0:80"
+ },
+ {
+  "fn": "listen",
+  "args": [
+   "[::1]:443"
+  ],
+  "out": "[::1]:443"
+ },
+ {
+  "fn": "listen",
+  "args": [
+   "[::]:80"
+  ],
+  "out": "[::]:80"
+ },
+ {
+  "fn": "listen",
+  "args": [
+   "::1:443"
+  ],
+  "error": true
+ },
+ {
+  "fn": "listen",
+  "args": [
+   "0.0.0.0:70000"
+  ],
+  "error": true
+ },
+ {
+  "fn": "listen",
+  "args": [
+   "0.0.0.0:0"
+  ],
+  "error": true
+ },
+ {
+  "fn": "listen",
+  "args": [
+   "1.2.3.4:80;"
+  ],
+  "error": true
+ },
+ {
+  "fn": "listen",
+  "args": [
+   "1.2.3.4: 80"
+  ],
+  "error": true
+ },
+ {
+  "fn": "listen",
+  "args": [
+   "999.1.1.1:80"
+  ],
+  "error": true
+ },
+ {
+  "fn": "listen",
+  "args": [
+   "[::1]"
+  ],
+  "error": true
+ },
+ {
+  "fn": "listen",
+  "args": [
+   "example.com:80"
+  ],
+  "error": true
+ },
+ {
+  "fn": "port",
+  "args": [
+   "8080"
+  ],
+  "out": 8080
+ },
+ {
+  "fn": "port",
+  "args": [
+   443
+  ],
+  "out": 443
+ },
+ {
+  "fn": "port",
+  "args": [
+   "0"
+  ],
+  "error": true
+ },
+ {
+  "fn": "port",
+  "args": [
+   "65536"
+  ],
+  "error": true
+ },
+ {
+  "fn": "port",
+  "args": [
+   "8x"
+  ],
+  "error": true
+ },
+ {
+  "fn": "port",
+  "args": [
+   true
+  ],
+  "error": true
+ },
+ {
+  "fn": "token",
+  "args": [
+   "a-b_c.d:e/f@g*h"
+  ],
+  "out": "a-b_c.d:e/f@g*h"
+ },
+ {
+  "fn": "token",
+  "args": [
+   "a b"
+  ],
+  "error": true
+ },
+ {
+  "fn": "token",
+  "args": [
+   "a;b"
+  ],
+  "error": true
+ },
+ {
+  "fn": "token",
+  "args": [
+   ""
+  ],
+  "error": true
+ },
+ {
+  "fn": "size",
+  "args": [
+   "10m"
+  ],
+  "out": "10m"
+ },
+ {
+  "fn": "size",
+  "args": [
+   "0"
+  ],
+  "out": "0"
+ },
+ {
+  "fn": "size",
+  "args": [
+   "512K"
+  ],
+  "out": "512K"
+ },
+ {
+  "fn": "size",
+  "args": [
+   "1; x"
+  ],
+  "error": true
+ },
+ {
+  "fn": "size",
+  "args": [
+   "m"
+  ],
+  "error": true
+ },
+ {
+  "fn": "size",
+  "args": [
+   "1.5m"
+  ],
+  "error": true
+ },
+ {
+  "fn": "seconds",
+  "args": [
+   "60"
+  ],
+  "out": "60"
+ },
+ {
+  "fn": "seconds",
+  "args": [
+   "30s"
+  ],
+  "out": "30s"
+ },
+ {
+  "fn": "seconds",
+  "args": [
+   "2h"
+  ],
+  "out": "2h"
+ },
+ {
+  "fn": "seconds",
+  "args": [
+   "1d"
+  ],
+  "error": true
+ },
+ {
+  "fn": "seconds",
+  "args": [
+   "x"
+  ],
+  "error": true
+ },
+ {
+  "fn": "quoted",
+  "args": [
+   "hello world"
+  ],
+  "out": "\"hello world\""
+ },
+ {
+  "fn": "quoted",
+  "args": [
+   "a\"b\\c"
+  ],
+  "out": "\"a\\\"b\\\\c\""
+ },
+ {
+  "fn": "quoted",
+  "args": [
+   "a\nb"
+  ],
+  "error": true
+ },
+ {
+  "fn": "quoted",
+  "args": [
+   "a\u0000b"
+  ],
+  "error": true
+ },
+ {
+  "fn": "quoted",
+  "args": [
+   "a$b"
+  ],
+  "error": true
+ },
+ {
+  "fn": "quoted",
+  "args": [
+   "a$host b",
+   true
+  ],
+  "out": "\"a$host b\""
+ },
+ {
+  "fn": "url_host",
+  "args": [
+   "10.0.0.5"
+  ],
+  "out": "10.0.0.5"
+ },
+ {
+  "fn": "url_host",
+  "args": [
+   "fd00::5"
+  ],
+  "out": "[fd00::5]"
+ },
+ {
+  "fn": "url_host",
+  "args": [
+   "[fd00::5]"
+  ],
+  "out": "[fd00::5]"
+ },
+ {
+  "fn": "url_host",
+  "args": [
+   "Backend.LAN"
+  ],
+  "out": "backend.lan"
+ },
+ {
+  "fn": "url_host",
+  "args": [
+   "a b"
+  ],
+  "error": true
+ },
+ {
+  "fn": "url_host",
+  "args": [
+   "a;b"
+  ],
+  "error": true
+ },
+ {
+  "fn": "url_host",
+  "args": [
+   "*.lan"
+  ],
+  "error": true
+ },
+ {
+  "fn": "url_host",
+  "args": [
+   "http://x"
+  ],
+  "error": true
+ },
+ {
+  "fn": "url_host",
+  "args": [
+   "fd00::5]"
+  ],
+  "error": true
+ },
+ {
+  "fn": "location_path",
+  "args": [
+   "/api/",
+   "prefix"
+  ],
+  "out": "/api/"
+ },
+ {
+  "fn": "location_path",
+  "args": [
+   "/",
+   "exact"
+  ],
+  "out": "/"
+ },
+ {
+  "fn": "location_path",
+  "args": [
+   "^/a\"b;$",
+   "regex"
+  ],
+  "out": "\"^/a\\\"b;$\""
+ },
+ {
+  "fn": "location_path",
+  "args": [
+   "\\.(jpg|png)$",
+   "regex_nocase"
+  ],
+  "out": "\"\\\\.(jpg|png)$\""
+ },
+ {
+  "fn": "location_path",
+  "args": [
+   "/a b",
+   "prefix"
+  ],
+  "error": true
+ },
+ {
+  "fn": "location_path",
+  "args": [
+   "api",
+   "prefix"
+  ],
+  "error": true
+ },
+ {
+  "fn": "location_path",
+  "args": [
+   "/a;b",
+   "exact"
+  ],
+  "error": true
+ },
+ {
+  "fn": "location_path",
+  "args": [
+   "/a\"b",
+   "prefix"
+  ],
+  "error": true
+ },
+ {
+  "fn": "location_path",
+  "args": [
+   "/x{",
+   "prefix"
+  ],
+  "error": true
+ },
+ {
+  "fn": "location_path",
+  "args": [
+   "/a",
+   "bogus"
+  ],
+  "error": true
+ },
+ {
+  "fn": "location_path",
+  "args": [
+   "^/a\nb",
+   "regex"
+  ],
+  "error": true
+ }
+]
