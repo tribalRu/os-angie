@@ -18,11 +18,6 @@ on:
         description: "ID прогона build-angie с артефактом angie-pkg (пусто = последний успешный)"
         required: false
         default: ""
-  # Временный триггер для отладки на этой ветке (workflow_dispatch недоступен,
-  # пока файл не попал в основную ветку). Удалить после мёржа.
-  push:
-    branches: ["ci/build-plugin"]
-    paths: [".github/workflows/build-plugin.yml", "opnsense-plugin/**"]
 
 permissions:
   contents: read
