@@ -15,7 +15,7 @@ class SiteRules
     private static function normalizeListen(string $listen): string
     {
         $l = strtolower(trim($listen));
-        return ctype_digit($l) ? "0.0.0.0:$l" : $l;
+        return preg_match('/^[0-9]+$/', $l) ? "0.0.0.0:$l" : $l;
     }
 
     private static function usable(array $site): bool
@@ -160,7 +160,7 @@ class SiteRules
                 break;
             case 'return':
                 $code = explode(' ', $target, 2)[0];
-                if (!ctype_digit($code) || (int)$code < 100 || (int)$code > 599) {
+                if (!preg_match('/^[0-9]{3}$/', $code) || (int)$code < 100 || (int)$code > 599) {
                     $add('target', 'Use a status code from 100 to 599, optionally followed by text');
                 }
                 break;
