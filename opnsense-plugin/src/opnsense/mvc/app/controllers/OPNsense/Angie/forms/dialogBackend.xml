@@ -1,0 +1,51 @@
+<form>
+    <field>
+        <id>backend.site</id>
+        <label>Site</label>
+        <type>dropdown</type>
+    </field>
+    <field>
+        <id>backend.host</id>
+        <label>Host</label>
+        <type>text</type>
+        <help>IP address or host name of the backend.</help>
+    </field>
+    <field>
+        <id>backend.port</id>
+        <label>Port</label>
+        <type>text</type>
+    </field>
+    <field>
+        <id>backend.weight</id>
+        <label>Weight</label>
+        <type>text</type>
+        <help>Higher weight gets more requests.</help>
+        <advanced>true</advanced>
+    </field>
+    <field>
+        <id>backend.max_fails</id>
+        <label>Max fails</label>
+        <type>text</type>
+        <help>Failures before the backend is skipped for the fail timeout.</help>
+        <advanced>true</advanced>
+    </field>
+    <field>
+        <id>backend.fail_timeout</id>
+        <label>Fail timeout</label>
+        <type>text</type>
+        <help>Seconds, optional s, m or h suffix.</help>
+        <advanced>true</advanced>
+    </field>
+    <field>
+        <id>backend.backup</id>
+        <label>Backup</label>
+        <type>checkbox</type>
+        <help>Used only when the other backends are unavailable.</help>
+    </field>
+    <field>
+        <id>backend.down</id>
+        <label>Down</label>
+        <type>checkbox</type>
+        <help>Take this backend out of rotation.</help>
+    </field>
+</form>

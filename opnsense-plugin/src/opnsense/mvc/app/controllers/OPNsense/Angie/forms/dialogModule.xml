@@ -1,0 +1,19 @@
+<form>
+    <field>
+        <id>module.file</id>
+        <label>Module file</label>
+        <type>text</type>
+        <help>File name from the installed modules, for example ngx_http_headers_more_filter_module.so.</help>
+    </field>
+    <field>
+        <id>module.enabled</id>
+        <label>Enabled</label>
+        <type>checkbox</type>
+    </field>
+    <field>
+        <id>module.order</id>
+        <label>Load order</label>
+        <type>text</type>
+        <help>Lower numbers load first (a module that another one needs must come earlier).</help>
+    </field>
+</form>

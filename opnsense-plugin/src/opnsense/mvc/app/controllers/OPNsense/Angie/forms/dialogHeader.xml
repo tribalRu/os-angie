@@ -1,0 +1,29 @@
+<form>
+    <field>
+        <id>header.site</id>
+        <label>Site</label>
+        <type>dropdown</type>
+    </field>
+    <field>
+        <id>header.route</id>
+        <label>Route</label>
+        <type>dropdown</type>
+        <help>Leave empty to apply to every route of the site.</help>
+    </field>
+    <field>
+        <id>header.direction</id>
+        <label>Direction</label>
+        <type>dropdown</type>
+    </field>
+    <field>
+        <id>header.name</id>
+        <label>Header name</label>
+        <type>text</type>
+    </field>
+    <field>
+        <id>header.value</id>
+        <label>Value</label>
+        <type>text</type>
+        <help>Variables such as $remote_addr are allowed.</help>
+    </field>
+</form>

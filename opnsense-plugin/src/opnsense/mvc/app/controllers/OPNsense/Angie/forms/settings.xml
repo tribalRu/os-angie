@@ -1,0 +1,55 @@
+<form>
+    <field>
+        <id>angie.general.enabled</id>
+        <label>Enable</label>
+        <type>checkbox</type>
+        <help>Master switch. Changes only take effect after Apply.</help>
+    </field>
+    <field>
+        <id>angie.http.worker_processes</id>
+        <label>Worker processes</label>
+        <type>text</type>
+        <help>auto or a number.</help>
+        <advanced>true</advanced>
+    </field>
+    <field>
+        <id>angie.http.worker_connections</id>
+        <label>Worker connections</label>
+        <type>text</type>
+        <advanced>true</advanced>
+    </field>
+    <field>
+        <id>angie.http.keepalive_timeout</id>
+        <label>Keepalive timeout</label>
+        <type>text</type>
+        <help>Seconds, optional s, m or h suffix.</help>
+        <advanced>true</advanced>
+    </field>
+    <field>
+        <id>angie.http.client_max_body_size</id>
+        <label>Maximum request body</label>
+        <type>text</type>
+        <help>For example 10m. Can be overridden per route.</help>
+        <advanced>true</advanced>
+    </field>
+    <field>
+        <id>angie.http.server_tokens</id>
+        <label>Show Angie version</label>
+        <type>checkbox</type>
+        <help>Off is recommended.</help>
+        <advanced>true</advanced>
+    </field>
+    <field>
+        <id>angie.http.gzip</id>
+        <label>Compress responses (gzip)</label>
+        <type>checkbox</type>
+        <advanced>true</advanced>
+    </field>
+    <field>
+        <id>angie.http.extra</id>
+        <label>Extra http directives</label>
+        <type>textbox</type>
+        <help>Free-form directives for the http block. Checked before saving; load_module is not allowed here (use the Modules tab).</help>
+        <advanced>true</advanced>
+    </field>
+</form>
