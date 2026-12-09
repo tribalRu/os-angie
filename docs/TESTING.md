@@ -110,3 +110,32 @@ python3 -m http.server 3001 --bind 127.0.0.1 -d /tmp/b2 &
 экземпляр останавливается, `rc.conf.d/os_angie` удаляется, после обновления нужен Apply.
 Файлы `os-angie.conf` и `os-angie.applied.json` остаются в `/usr/local/etc/angie/` (создаются
 скриптом, не пакетом), секция `OPNsense/Angie` остаётся в config.xml (поведение плагинов OPNsense).
+
+## Этап 2 (дизайн) → Приёмка «Основа» (сайты, маршруты, модули) на OPNsense
+
+Версия плагина 0.2.0 (модель 1.1.0). Перед началом снимок VM. Для обновления поставьте пакет поверх:
+`pkg add -f ./os-angie-0.2.0.pkg` (при установке миграция переносит прежнюю единственную настройку
+в сайт `default`). Тестовые backend'ы на OPNsense:
+```sh
+mkdir -p /tmp/b1 /tmp/b2; echo backend-1 > /tmp/b1/index.html; echo backend-2 > /tmp/b2/index.html
+python3 -m http.server 18001 --bind 127.0.0.1 -d /tmp/b1 &
+python3 -m http.server 18002 --bind 127.0.0.1 -d /tmp/b2 &
+```
+
+| # | Действие | Ожидание |
+|---|---|---|
+| M | Открыть Services → Angie после обновления со старой настройкой | Сайт `default` с одним backend'ом, включено/выключено как раньше, ошибок PHP нет |
+| 1 | Два сайта `one.test` и `two.test` на `127.0.0.1:8080`, backend'ы 18001 и 18002; Apply; `curl -H "Host: one.test" http://127.0.0.1:8080/` и `two.test` | `backend-1` и `backend-2` |
+| 2 | Сайту `one.test` добавить второй backend `127.0.0.1:18999` (никто не слушает); Apply; 10 запросов | все 10 ответов `backend-1`, ошибок нет |
+| 3 | Маршрут `/api/` сайта `one.test` с целевым сайтом `two.test`; маршрут `/old/` redirect на `https://example.com/new/`; маршрут exact `/healthz` return `200 ok` | `/api/x` отдаёт `backend-2`, `/old/` даёт 301 с Location, `/healthz` даёт `ok` |
+| 4 | Маршрут с WebSocket и `client_max_body_size 100m`; загрузка файла 50 МБ через прокси (`curl -T`) | загрузка проходит |
+| 5 | В «Extra server directives» сайта: `add_header X-Test 1;` и `load_module x.so;` | первое сохраняется, второе отклоняется при сохранении сообщением в диалоге |
+| 6 | В тех же директивах `proxy_pass_request_bodyy on;` (несуществующая) | Save проходит, «Validate» и Apply сообщают `[emerg] unknown directive`, работающая конфигурация цела |
+| 7 | Кнопки «Show configuration», «What changes», «Validate» | показывают то, что затем применяет Apply; «Validate» ничего не меняет |
+| 8 | Два сайта с одним именем хоста на одном адресе | при сохранении ошибка «already used by site …» |
+| 9 | Сайт на порту, который занят чужим процессом (`python3 -m http.server 8090 &`) | баннер конфликтов показывает процесс; Apply сообщает `Address already in use`, чужой процесс жив |
+| 10 | Вкладка Modules: «Show installed modules», добавить модуль, Apply | неподходящий по версии модуль отклоняется (`angie -t`) с откатом; без модулей список пуст |
+| 11 | Критерии 1–8 приёмки MVP (занятый порт, отключение, перезагрузка, удаление) | как раньше |
+
+Если шаг не прошёл: действие, текст из UI, блок PHP Errors (если есть окно ошибки),
+`tail -30 /var/log/angie/os-angie-apply.log`, `/usr/local/etc/angie/os-angie.conf`.
