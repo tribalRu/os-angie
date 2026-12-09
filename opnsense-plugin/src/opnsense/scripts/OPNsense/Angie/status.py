@@ -6,16 +6,31 @@ import os
 import subprocess
 import sys
 
-from reconfigure import read_applied_meta, read_saved_settings
+import reconfigure
 
 RC_SCRIPT = "/usr/local/etc/rc.d/os_angie"
 PIDFILE = "/var/run/os-angie.pid"
 
 
-def main() -> int:
-    saved = read_saved_settings()
-    applied = read_applied_meta()
+def build_status(running, pid, saved, applied, unapplied):
+    """Pure function: the JSON document returned to the UI."""
+    active = []
+    if running and applied and applied.get("enabled"):
+        active = list(applied.get("listens", []))
+    return {
+        "status": "ok",
+        "running": running,
+        "pid": pid,
+        "active_listens": active,
+        "saved": {"enabled": bool(saved["enabled"]), "sites": sum(1 for s in saved["sites"] if s["enabled"])},
+        "applied": applied,
+        "unapplied_changes": unapplied,
+    }
 
+
+def main() -> int:
+    saved = reconfigure.load_saved()
+    applied = reconfigure.read_applied_meta()
     proc = subprocess.run([RC_SCRIPT, "onestatus"], capture_output=True, text=True, check=False)
     running = proc.returncode == 0
     pid = None
@@ -25,26 +40,8 @@ def main() -> int:
                 pid = int(f.read().strip())
         except Exception:
             pid = None
-
-    active_listen = None
-    if running and applied and applied.get("enabled"):
-        active_listen = f"{applied['listen_address']}:{applied['listen_port']}"
-
-    unapplied_changes = (saved != applied) if applied is not None else bool(saved.get("enabled"))
-
-    print(
-        json.dumps(
-            {
-                "status": "ok",
-                "running": running,
-                "pid": pid,
-                "active_listen": active_listen,
-                "saved": saved,
-                "applied": applied,
-                "unapplied_changes": unapplied_changes,
-            }
-        )
-    )
+    unapplied = reconfigure.unapplied_changes(saved, applied)
+    print(json.dumps(build_status(running, pid, saved, applied, unapplied)))
     return 0
 
 

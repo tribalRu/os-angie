@@ -1,0 +1,98 @@
+{
+ "cfg": {
+  "enabled": true,
+  "http": {
+   "worker_processes": "auto",
+   "worker_connections": 1024,
+   "keepalive_timeout": "65",
+   "client_max_body_size": "1m",
+   "server_tokens": false,
+   "gzip": false,
+   "extra": ""
+  },
+  "sites": [
+   {
+    "uuid": "aaaaaaaa-0000-4000-8000-000000000001",
+    "enabled": true,
+    "name": "a;b {x}",
+    "hostnames": [
+     "*.example.com",
+     "example.*"
+    ],
+    "listen": [
+     "[::1]:8443",
+     "443"
+    ],
+    "default_server": false,
+    "algorithm": "round_robin",
+    "keepalive": 0,
+    "extra": "",
+    "backends": [
+     {
+      "host": "fd00::7",
+      "port": 8080,
+      "weight": 1,
+      "max_fails": 1,
+      "fail_timeout": "10s",
+      "backup": false,
+      "down": false
+     },
+     {
+      "host": "Backend.LAN",
+      "port": 9000,
+      "weight": 1,
+      "max_fails": 1,
+      "fail_timeout": "10s",
+      "backup": false,
+      "down": false
+     }
+    ],
+    "routes": [
+     {
+      "uuid": "cccccccc-0000-4000-8000-000000000002",
+      "enabled": true,
+      "match": "regex",
+      "path": "^/a\"b;$",
+      "action": "proxy",
+      "target": "",
+      "target_site": "",
+      "websocket": false,
+      "host_header": "client",
+      "custom_host": "",
+      "read_timeout": "60s",
+      "send_timeout": "60s",
+      "buffering": true,
+      "client_max_body_size": "",
+      "extra": ""
+     },
+     {
+      "uuid": "cccccccc-0000-4000-8000-000000000003",
+      "enabled": true,
+      "match": "regex_nocase",
+      "path": "\\.(jpg|png)$",
+      "action": "return",
+      "target": "403 no \"way\" $host",
+      "target_site": "",
+      "websocket": false,
+      "host_header": "client",
+      "custom_host": "",
+      "read_timeout": "60s",
+      "send_timeout": "60s",
+      "buffering": true,
+      "client_max_body_size": "",
+      "extra": ""
+     }
+    ],
+    "headers": [
+     {
+      "route": "",
+      "direction": "request",
+      "name": "X-Note",
+      "value": "he said \"hi\"; \\ ok"
+     }
+    ]
+   }
+  ],
+  "modules": []
+ }
+}

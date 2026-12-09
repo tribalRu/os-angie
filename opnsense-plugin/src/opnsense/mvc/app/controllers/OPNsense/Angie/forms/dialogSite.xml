@@ -1,0 +1,61 @@
+<form>
+    <field>
+        <id>site.enabled</id>
+        <label>Enabled</label>
+        <type>checkbox</type>
+    </field>
+    <field>
+        <id>site.name</id>
+        <label>Name</label>
+        <type>text</type>
+        <help>Unique name shown in the lists.</help>
+    </field>
+    <field>
+        <id>site.description</id>
+        <label>Description</label>
+        <type>text</type>
+        <advanced>true</advanced>
+    </field>
+    <field>
+        <id>site.hostnames</id>
+        <label>Host names</label>
+        <type>select_multiple</type>
+        <style>tokenize</style>
+        <allownew>true</allownew>
+        <help>Which Host headers this site answers, for example app.example.com or *.example.com. Leave empty to answer any name.</help>
+    </field>
+    <field>
+        <id>site.listen</id>
+        <label>Listen</label>
+        <type>select_multiple</type>
+        <style>tokenize</style>
+        <allownew>true</allownew>
+        <help>address:port, [IPv6]:port or just a port, for example 0.0.0.0:80. At least one is required.</help>
+    </field>
+    <field>
+        <id>site.default_server</id>
+        <label>Default server</label>
+        <type>checkbox</type>
+        <help>Answer requests whose Host header matches no site on the same address.</help>
+    </field>
+    <field>
+        <id>site.algorithm</id>
+        <label>Balancing</label>
+        <type>dropdown</type>
+        <help>How requests are spread over several backends.</help>
+    </field>
+    <field>
+        <id>site.keepalive</id>
+        <label>Keepalive connections</label>
+        <type>text</type>
+        <help>Idle connections kept open to the backends (0 = off).</help>
+        <advanced>true</advanced>
+    </field>
+    <field>
+        <id>site.extra</id>
+        <label>Extra server directives</label>
+        <type>textbox</type>
+        <help>Free-form directives for this site's server block. Checked before saving.</help>
+        <advanced>true</advanced>
+    </field>
+</form>

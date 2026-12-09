@@ -1,0 +1,93 @@
+{
+ "cfg": {
+  "enabled": true,
+  "http": {
+   "worker_processes": "auto",
+   "worker_connections": 2048,
+   "keepalive_timeout": "75",
+   "client_max_body_size": "10m",
+   "server_tokens": true,
+   "gzip": true,
+   "extra": "map $http_upgrade $cu { default upgrade; '' close; }"
+  },
+  "sites": [
+   {
+    "uuid": "aaaaaaaa-0000-4000-8000-000000000001",
+    "enabled": true,
+    "name": "web",
+    "hostnames": [
+     "app.example.com",
+     "www.example.com"
+    ],
+    "listen": [
+     "0.0.0.0:80",
+     "[::]:80"
+    ],
+    "default_server": true,
+    "algorithm": "least_conn",
+    "keepalive": 16,
+    "extra": "client_body_timeout 30s;",
+    "backends": [
+     {
+      "host": "10.0.0.5",
+      "port": 3000,
+      "weight": 3,
+      "max_fails": 2,
+      "fail_timeout": "15s",
+      "backup": false,
+      "down": false
+     },
+     {
+      "host": "10.0.0.6",
+      "port": 3000,
+      "weight": 1,
+      "max_fails": 1,
+      "fail_timeout": "10s",
+      "backup": true,
+      "down": false
+     },
+     {
+      "host": "10.0.0.7",
+      "port": 3000,
+      "weight": 1,
+      "max_fails": 1,
+      "fail_timeout": "10s",
+      "backup": false,
+      "down": true
+     }
+    ],
+    "routes": [],
+    "headers": []
+   },
+   {
+    "uuid": "aaaaaaaa-0000-4000-8000-000000000002",
+    "enabled": true,
+    "name": "api",
+    "hostnames": [
+     "api.example.com"
+    ],
+    "listen": [
+     "0.0.0.0:80"
+    ],
+    "default_server": false,
+    "algorithm": "ip_hash",
+    "keepalive": 0,
+    "extra": "",
+    "backends": [
+     {
+      "host": "10.0.1.5",
+      "port": 8080,
+      "weight": 1,
+      "max_fails": 1,
+      "fail_timeout": "10s",
+      "backup": false,
+      "down": false
+     }
+    ],
+    "routes": [],
+    "headers": []
+   }
+  ],
+  "modules": []
+ }
+}

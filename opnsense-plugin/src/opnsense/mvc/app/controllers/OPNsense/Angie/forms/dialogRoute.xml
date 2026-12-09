@@ -1,0 +1,90 @@
+<form>
+    <field>
+        <id>route.site</id>
+        <label>Site</label>
+        <type>dropdown</type>
+    </field>
+    <field>
+        <id>route.enabled</id>
+        <label>Enabled</label>
+        <type>checkbox</type>
+    </field>
+    <field>
+        <id>route.match</id>
+        <label>Match type</label>
+        <type>dropdown</type>
+    </field>
+    <field>
+        <id>route.path</id>
+        <label>Path</label>
+        <type>text</type>
+        <help>For prefix and exact: /path. For regular expressions: the expression.</help>
+    </field>
+    <field>
+        <id>route.action</id>
+        <label>Action</label>
+        <type>dropdown</type>
+    </field>
+    <field>
+        <id>route.target</id>
+        <label>Target</label>
+        <type>text</type>
+        <help>Proxy: optional http(s) URL (empty = this site's backends). Redirect: URL. Return: status code and optional text. Static: document root.</help>
+    </field>
+    <field>
+        <id>route.target_site</id>
+        <label>Target site</label>
+        <type>dropdown</type>
+        <help>Proxy to another site's backends instead.</help>
+    </field>
+    <field>
+        <id>route.websocket</id>
+        <label>WebSocket</label>
+        <type>checkbox</type>
+        <help>Pass Upgrade headers.</help>
+    </field>
+    <field>
+        <id>route.host_header</id>
+        <label>Host header to the backend</label>
+        <type>dropdown</type>
+        <advanced>true</advanced>
+    </field>
+    <field>
+        <id>route.custom_host</id>
+        <label>Custom Host header</label>
+        <type>text</type>
+        <advanced>true</advanced>
+    </field>
+    <field>
+        <id>route.read_timeout</id>
+        <label>Read timeout</label>
+        <type>text</type>
+        <advanced>true</advanced>
+    </field>
+    <field>
+        <id>route.send_timeout</id>
+        <label>Send timeout</label>
+        <type>text</type>
+        <advanced>true</advanced>
+    </field>
+    <field>
+        <id>route.buffering</id>
+        <label>Buffer responses</label>
+        <type>checkbox</type>
+        <advanced>true</advanced>
+    </field>
+    <field>
+        <id>route.client_max_body_size</id>
+        <label>Maximum request body</label>
+        <type>text</type>
+        <help>Overrides the global value, for example 100m.</help>
+        <advanced>true</advanced>
+    </field>
+    <field>
+        <id>route.extra</id>
+        <label>Extra location directives</label>
+        <type>textbox</type>
+        <help>Free-form directives for this location. Checked before saving.</help>
+        <advanced>true</advanced>
+    </field>
+</form>
