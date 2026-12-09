@@ -72,7 +72,12 @@ jobs:
             M="$WS/out/meta.txt"
             : > "$M"
             note() { printf '%s\n' "$*" >> "$M"; }
+            # Любая ошибка попадает в отчёт (при падении VM файлы обратно не копируются),
+            # а итог выносится в отдельный шаг «Итог».
+            STEP="start"
+            trap 'rc=$?; if [ "$rc" -ne 0 ]; then note "VM SCRIPT FAILED rc=$rc during: $STEP"; fi; exit 0' EXIT
 
+            STEP="0 openssl"
             # 0. Диагностика: откуда брать openssl35 (нужен angie: libssl.so.17)
             note "== openssl diag"
             # В репозитории FreeBSD openssl35 нет: 3.5.x называется просто "openssl".
@@ -81,17 +86,20 @@ jobs:
             find /usr/local/lib -name 'libssl.so*' -o -name 'libcrypto.so*' >> "$M" 2>&1 || true
             pkg -vv 2>&1 | grep -A6 -E '^Repositories' >> "$M" || true
 
+            STEP="1 pkg add angie"
             # 1. Зависимость плагина: пакет angie (make package проверяет его через pkg query)
             ANGIE_PKG="$(ls "$WS"/pkgin/angie-*.pkg | head -1)"
             pkg add "$ANGIE_PKG" || pkg add -M "$ANGIE_PKG"
             pkg info angie
 
+            STEP="2 plugin tree"
             # 2. Дерево плагинов и наш плагин в www/angie
             git clone --depth 1 --branch "$PLUGINS_REF" https://github.com/opnsense/plugins /tmp/plugins
             note "$(git -C /tmp/plugins log -1 --format='plugins: %H %cd')"
             mkdir -p /tmp/plugins/www/angie
             cp -Rp "$WS"/src/opnsense-plugin/. /tmp/plugins/www/angie/
 
+            STEP="3 make package"
             # 3. Сборка пакета
             cd /tmp/plugins/www/angie
             if ! make package > /tmp/make.log 2>&1; then
@@ -119,6 +127,7 @@ jobs:
                 print("[" + k + "]"); print(v)
             ' >> "$M" 2>&1 || note "(cannot read +MANIFEST)"
 
+            STEP="3a php and form checks"
             # 3a. Статические проверки: PHP (синтаксис), формы/контроллеры/модель, классы из opnsense/core
             note "== php check"
             git clone --depth 1 --branch "$PLUGINS_REF" https://github.com/opnsense/core /tmp/core >/dev/null 2>&1 \
@@ -126,7 +135,7 @@ jobs:
             APP=/tmp/core/src/opnsense/mvc/app
             PLUG=/tmp/plugins/www/angie/src/opnsense/mvc/app
             T="$WS/src/opnsense-plugin/tests"
-            command -v php >/dev/null 2>&1 || { note "php is not installed"; exit 1; }
+            command -v php >/dev/null 2>&1 || { note "PHP CHECK FAILED: php is not installed"; exit 1; }
             BAD=0
             for f in $(find "$PLUG" -name '*.php'); do
               php -l "$f" >/dev/null 2>&1 || { note "PHP SYNTAX ERROR: $f"; php -l "$f" >> "$M" 2>&1; BAD=1; }
@@ -137,6 +146,7 @@ jobs:
             done
             if [ "$BAD" = 0 ]; then note "php check: OK"; else note "PHP CHECK FAILED"; exit 1; fi
 
+            STEP="3b unit tests"
             # 3b. Юнит-тесты скриптов (сериализаторы, защита, генератор, Apply с подменой системы, страница)
             note "== unit tests"
             if python3 -W ignore -m unittest discover -s "$T" >> "$M" 2>&1; then
@@ -145,12 +155,14 @@ jobs:
               note "UNIT TESTS FAILED"; exit 1
             fi
 
+            STEP="3c goldens"
             # 3c. Эталонные конфигурации: настоящий `angie -t` на каждой
             note "== goldens"
             ldconfig -m /usr/local/lib >> "$M" 2>&1 || true
             echo "127.0.0.1 backend.lan ext.example.org" >> /etc/hosts
             if python3 "$T/ci_goldens.py" >> "$M" 2>&1; then note "goldens: OK"; else note "GOLDENS FAILED"; exit 1; fi
 
+            STEP="4 smoke"
             # 4. Дымовая проверка с настоящим Angie: несколько сайтов, маршруты, отказоустойчивость, занятый порт
             note "== smoke"
             note "-- libs"
@@ -184,3 +196,13 @@ jobs:
           name: os-angie-pkg
           path: out/
           if-no-files-found: warn
+
+      - name: Итог
+        if: always()
+        run: |
+          test -f out/meta.txt || { echo "::error::no report from the VM"; exit 1; }
+          if grep -q "FAILED" out/meta.txt; then
+            echo "::error::checks failed, see the annotations"
+            grep -n "FAILED" out/meta.txt
+            exit 1
+          fi
