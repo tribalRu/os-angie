@@ -1,34 +1,322 @@
 <model>
     <mount>//OPNsense/Angie</mount>
-    <description>OPNsense Angie HTTP Reverse Proxy configuration</description>
-    <version>0.1.0</version>
+    <version>1.1.0</version>
+    <description>Angie reverse proxy</description>
     <items>
         <general>
             <enabled type="BooleanField">
                 <Default>0</Default>
                 <Required>Y</Required>
             </enabled>
-            <listen_address type="TextField">
-                <Default>127.0.0.1</Default>
+        </general>
+        <http>
+            <worker_processes type="TextField">
+                <Default>auto</Default>
                 <Required>Y</Required>
-            </listen_address>
-            <listen_port type="PortField">
-                <Default>8080</Default>
+                <Mask>/^(auto|[1-9][0-9]{0,2})$/</Mask>
+                <ValidationMessage>Use auto or a number from 1 to 999.</ValidationMessage>
+            </worker_processes>
+            <worker_connections type="IntegerField">
+                <Default>1024</Default>
                 <Required>Y</Required>
-            </listen_port>
-            <server_name type="HostnameField">
-                <Default>app.opnsense.local</Default>
+                <MinimumValue>1</MinimumValue>
+                <MaximumValue>100000</MaximumValue>
+                <ValidationMessage>Use a number from 1 to 100000.</ValidationMessage>
+            </worker_connections>
+            <keepalive_timeout type="TextField">
+                <Default>65</Default>
                 <Required>Y</Required>
-                <HostWildcardAllowed>N</HostWildcardAllowed>
-            </server_name>
-            <backend_host type="TextField">
-                <Default>127.0.0.1</Default>
+                <Mask>/^[0-9]+[smh]?$/</Mask>
+                <ValidationMessage>Use a number with an optional s, m or h suffix.</ValidationMessage>
+            </keepalive_timeout>
+            <client_max_body_size type="TextField">
+                <Default>1m</Default>
                 <Required>Y</Required>
-            </backend_host>
-            <backend_port type="PortField">
+                <Mask>/^[0-9]+[kKmMgG]?$/</Mask>
+                <ValidationMessage>Use a number with an optional k, m or g suffix.</ValidationMessage>
+            </client_max_body_size>
+            <server_tokens type="BooleanField">
+                <Default>0</Default>
+                <Required>Y</Required>
+            </server_tokens>
+            <gzip type="BooleanField">
+                <Default>0</Default>
+                <Required>Y</Required>
+            </gzip>
+            <extra type="TextField">
+                <Required>N</Required>
+            </extra>
+        </http>
+        <sites>
+        <site type="ArrayField">
+            <enabled type="BooleanField">
+                <Default>1</Default>
+                <Required>Y</Required>
+            </enabled>
+            <name type="TextField">
+                <Required>Y</Required>
+                <Mask>/^[A-Za-z0-9._ -]{1,64}$/</Mask>
+                <ValidationMessage>Use 1 to 64 letters, digits, spaces and ._-</ValidationMessage>
+                <Constraints>
+                    <check001>
+                        <ValidationMessage>Site names must be unique.</ValidationMessage>
+                        <type>UniqueConstraint</type>
+                    </check001>
+                </Constraints>
+            </name>
+            <description type="TextField">
+                <Required>N</Required>
+            </description>
+            <hostnames type="CSVListField">
+                <Required>N</Required>
+                <MaskPerItem>Y</MaskPerItem>
+                <Mask>/^(\*\.)?[a-zA-Z0-9_]([a-zA-Z0-9_-]{0,61}[a-zA-Z0-9_])?(\.[a-zA-Z0-9_]([a-zA-Z0-9_-]{0,61}[a-zA-Z0-9_])?)*(\.\*)?$/</Mask>
+                <ValidationMessage>Enter valid host names, for example app.example.com or *.example.com.</ValidationMessage>
+            </hostnames>
+            <listen type="CSVListField">
+                <Required>Y</Required>
+                <MaskPerItem>Y</MaskPerItem>
+                <Mask>/^([0-9]{1,5}|[0-9]{1,3}(\.[0-9]{1,3}){3}:[0-9]{1,5}|\[[0-9A-Fa-f:.]+\]:[0-9]{1,5})$/</Mask>
+                <ValidationMessage>Use address:port, [IPv6]:port or just a port.</ValidationMessage>
+            </listen>
+            <default_server type="BooleanField">
+                <Default>0</Default>
+                <Required>Y</Required>
+            </default_server>
+            <algorithm type="OptionField">
+                <Default>round_robin</Default>
+                <Required>Y</Required>
+                <OptionValues>
+                    <round_robin>Round robin</round_robin>
+                    <least_conn>Least connections</least_conn>
+                    <ip_hash>IP hash</ip_hash>
+                </OptionValues>
+            </algorithm>
+            <keepalive type="IntegerField">
+                <Default>0</Default>
+                <Required>Y</Required>
+                <MinimumValue>0</MinimumValue>
+                <MaximumValue>10000</MaximumValue>
+                <ValidationMessage>Use a number from 0 to 10000.</ValidationMessage>
+            </keepalive>
+            <extra type="TextField">
+                <Required>N</Required>
+            </extra>
+        </site>
+        </sites>
+        <backends>
+        <backend type="ArrayField">
+            <site type="ModelRelationField">
+                <Model>
+                    <source_site>
+                        <source>OPNsense.Angie.Angie</source>
+                        <items>sites.site</items>
+                        <display>name</display>
+                    </source_site>
+                </Model>
+                <Required>Y</Required>
+                <ValidationMessage>Select a site.</ValidationMessage>
+            </site>
+            <host type="TextField">
+                <Required>Y</Required>
+                <Mask>/^(\[?[0-9A-Fa-f:.]+\]?|[a-zA-Z0-9_]([a-zA-Z0-9_.-]{0,251}[a-zA-Z0-9_])?)$/</Mask>
+                <ValidationMessage>Enter a host name or an IP address.</ValidationMessage>
+            </host>
+            <port type="IntegerField">
                 <Default>3000</Default>
                 <Required>Y</Required>
-            </backend_port>
-        </general>
+                <MinimumValue>1</MinimumValue>
+                <MaximumValue>65535</MaximumValue>
+                <ValidationMessage>Use a port from 1 to 65535.</ValidationMessage>
+            </port>
+            <weight type="IntegerField">
+                <Default>1</Default>
+                <Required>Y</Required>
+                <MinimumValue>0</MinimumValue>
+                <MaximumValue>1000</MaximumValue>
+                <ValidationMessage>Use a number from 0 to 1000.</ValidationMessage>
+            </weight>
+            <max_fails type="IntegerField">
+                <Default>1</Default>
+                <Required>Y</Required>
+                <MinimumValue>0</MinimumValue>
+                <MaximumValue>1000</MaximumValue>
+                <ValidationMessage>Use a number from 0 to 1000.</ValidationMessage>
+            </max_fails>
+            <fail_timeout type="TextField">
+                <Default>10s</Default>
+                <Required>Y</Required>
+                <Mask>/^[0-9]+[smh]?$/</Mask>
+                <ValidationMessage>Use a number with an optional s, m or h suffix.</ValidationMessage>
+            </fail_timeout>
+            <backup type="BooleanField">
+                <Default>0</Default>
+                <Required>Y</Required>
+            </backup>
+            <down type="BooleanField">
+                <Default>0</Default>
+                <Required>Y</Required>
+            </down>
+        </backend>
+        </backends>
+        <routes>
+        <route type="ArrayField">
+            <site type="ModelRelationField">
+                <Model>
+                    <source_site>
+                        <source>OPNsense.Angie.Angie</source>
+                        <items>sites.site</items>
+                        <display>name</display>
+                    </source_site>
+                </Model>
+                <Required>Y</Required>
+                <ValidationMessage>Select a site.</ValidationMessage>
+            </site>
+            <enabled type="BooleanField">
+                <Default>1</Default>
+                <Required>Y</Required>
+            </enabled>
+            <match type="OptionField">
+                <Default>prefix</Default>
+                <Required>Y</Required>
+                <OptionValues>
+                    <prefix>Prefix</prefix>
+                    <exact>Exact</exact>
+                    <regex>Regular expression</regex>
+                    <regex_nocase>Regular expression (case-insensitive)</regex_nocase>
+                </OptionValues>
+            </match>
+            <path type="TextField">
+                <Default>/</Default>
+                <Required>Y</Required>
+            </path>
+            <action type="OptionField">
+                <Default>proxy</Default>
+                <Required>Y</Required>
+                <OptionValues>
+                    <proxy>Proxy to backend</proxy>
+                    <redirect>Redirect</redirect>
+                    <return>Return a response</return>
+                    <static>Serve static files</static>
+                </OptionValues>
+            </action>
+            <target type="TextField">
+                <Required>N</Required>
+            </target>
+            <target_site type="ModelRelationField">
+                <Model>
+                    <source_target_site>
+                        <source>OPNsense.Angie.Angie</source>
+                        <items>sites.site</items>
+                        <display>name</display>
+                    </source_target_site>
+                </Model>
+                <Required>N</Required>
+                <ValidationMessage>Select a site.</ValidationMessage>
+            </target_site>
+            <websocket type="BooleanField">
+                <Default>0</Default>
+                <Required>Y</Required>
+            </websocket>
+            <host_header type="OptionField">
+                <Default>client</Default>
+                <Required>Y</Required>
+                <OptionValues>
+                    <client>Client Host header</client>
+                    <backend>Backend host</backend>
+                    <custom>Custom value</custom>
+                </OptionValues>
+            </host_header>
+            <custom_host type="TextField">
+                <Required>N</Required>
+            </custom_host>
+            <read_timeout type="TextField">
+                <Default>60s</Default>
+                <Required>Y</Required>
+                <Mask>/^[0-9]+[smh]?$/</Mask>
+                <ValidationMessage>Use a number with an optional s, m or h suffix.</ValidationMessage>
+            </read_timeout>
+            <send_timeout type="TextField">
+                <Default>60s</Default>
+                <Required>Y</Required>
+                <Mask>/^[0-9]+[smh]?$/</Mask>
+                <ValidationMessage>Use a number with an optional s, m or h suffix.</ValidationMessage>
+            </send_timeout>
+            <buffering type="BooleanField">
+                <Default>1</Default>
+                <Required>Y</Required>
+            </buffering>
+            <client_max_body_size type="TextField">
+                <Required>N</Required>
+                <Mask>/^[0-9]+[kKmMgG]?$/</Mask>
+                <ValidationMessage>Use a number with an optional k, m or g suffix.</ValidationMessage>
+            </client_max_body_size>
+            <extra type="TextField">
+                <Required>N</Required>
+            </extra>
+        </route>
+        </routes>
+        <headers>
+        <header type="ArrayField">
+            <site type="ModelRelationField">
+                <Model>
+                    <source_site>
+                        <source>OPNsense.Angie.Angie</source>
+                        <items>sites.site</items>
+                        <display>name</display>
+                    </source_site>
+                </Model>
+                <Required>Y</Required>
+                <ValidationMessage>Select a site.</ValidationMessage>
+            </site>
+            <route type="ModelRelationField">
+                <Model>
+                    <source_route>
+                        <source>OPNsense.Angie.Angie</source>
+                        <items>routes.route</items>
+                        <display>path</display>
+                    </source_route>
+                </Model>
+                <Required>N</Required>
+                <ValidationMessage>Select a route.</ValidationMessage>
+            </route>
+            <direction type="OptionField">
+                <Default>request</Default>
+                <Required>Y</Required>
+                <OptionValues>
+                    <request>To the backend</request>
+                    <response>To the client</response>
+                </OptionValues>
+            </direction>
+            <name type="TextField">
+                <Required>Y</Required>
+                <Mask>/^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/</Mask>
+                <ValidationMessage>Use letters, digits and hyphens.</ValidationMessage>
+            </name>
+            <value type="TextField">
+                <Required>N</Required>
+            </value>
+        </header>
+        </headers>
+        <modules>
+        <module type="ArrayField">
+            <file type="TextField">
+                <Required>Y</Required>
+                <Mask>/^[A-Za-z0-9_.-]+\.so$/</Mask>
+                <ValidationMessage>Enter a module file name ending in .so.</ValidationMessage>
+            </file>
+            <enabled type="BooleanField">
+                <Default>1</Default>
+                <Required>Y</Required>
+            </enabled>
+            <order type="IntegerField">
+                <Default>10</Default>
+                <Required>Y</Required>
+                <MinimumValue>0</MinimumValue>
+                <MaximumValue>1000</MaximumValue>
+                <ValidationMessage>Use a number from 0 to 1000.</ValidationMessage>
+            </order>
+        </module>
+        </modules>
     </items>
 </model>

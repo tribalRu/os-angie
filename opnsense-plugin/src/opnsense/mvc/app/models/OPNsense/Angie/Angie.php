@@ -4,83 +4,91 @@ namespace OPNsense\Angie;
 
 use OPNsense\Base\BaseModel;
 use OPNsense\Base\Messages\Message;
-use OPNsense\Firewall\Util;
 
+/**
+ * Field level rules are declared in Angie.xml. This class adds the cross-field rules
+ * (SiteRules) and the guard for free-form "extra" directives (Guard). Everything is checked
+ * on every save: the model is small and the rules involve several tables.
+ */
 class Angie extends BaseModel
 {
-    private static function hasUnsafeChars(string $value): bool
+    private function addMessage($messages, string $text, $field): void
     {
-        return (bool)preg_match('/[;\s{}#\r\n"\'`$]/', $value);
+        $messages->appendMessage(new Message(gettext($text), $field->__reference));
     }
 
-    private static function isValidHostname(string $value): bool
+    private function checkExtra($messages, Guard $guard, $field, string $context): void
     {
-        if (strlen($value) < 1 || strlen($value) > 253) {
-            return false;
+        foreach ($guard->check((string)$field, $context) as $error) {
+            $this->addMessage($messages, "Not allowed in free-form directives: $error", $field);
         }
-        if (strpos($value, '://') !== false || strpos($value, '/') !== false) {
-            return false;
-        }
-        return filter_var($value, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME) !== false;
+    }
+
+    private static function csv(string $value): array
+    {
+        return array_values(array_filter(array_map('trim', explode(',', $value)), fn($v) => $v !== ''));
     }
 
     public function performValidation($validateFullModel = false)
     {
         $messages = parent::performValidation($validateFullModel);
+        $guard = new Guard();
 
-        $listenAddress = trim((string)$this->general->listen_address);
-        if ($validateFullModel || $this->general->listen_address->isFieldChanged()) {
-            if (self::hasUnsafeChars($listenAddress) || !Util::isIpAddress($listenAddress)) {
-                $messages->appendMessage(new Message(
-                    gettext('Listen address must be a valid IPv4 or IPv6 address.'),
-                    'general.listen_address'
-                ));
+        $this->checkExtra($messages, $guard, $this->http->extra, 'http');
+
+        $sites = [];
+        $siteNodes = [];
+        foreach ($this->sites->site->iterateItems() as $uuid => $site) {
+            $siteNodes[$uuid] = $site;
+            $sites[$uuid] = [
+                'name' => (string)$site->name,
+                'enabled' => (string)$site->enabled === '1',
+                'hostnames' => self::csv((string)$site->hostnames),
+                'listen' => self::csv((string)$site->listen),
+                'default_server' => (string)$site->default_server === '1',
+                'backends' => [],
+                'routes' => [],
+            ];
+            $this->checkExtra($messages, $guard, $site->extra, 'site');
+        }
+        foreach ($this->backends->backend->iterateItems() as $backend) {
+            $siteKey = (string)$backend->site;
+            if (isset($sites[$siteKey])) {
+                $sites[$siteKey]['backends'][] = ['down' => (string)$backend->down === '1'];
             }
         }
-
-        $listenPort = (int)(string)$this->general->listen_port;
-        if ($validateFullModel || $this->general->listen_port->isFieldChanged()) {
-            if ($listenPort < 1 || $listenPort > 65535) {
-                $messages->appendMessage(new Message(
-                    gettext('Listen port must be between 1 and 65535.'),
-                    'general.listen_port'
-                ));
+        $routeNodes = [];
+        foreach ($this->routes->route->iterateItems() as $uuid => $route) {
+            $routeNodes[$uuid] = $route;
+            $data = [
+                'enabled' => (string)$route->enabled === '1',
+                'match' => (string)$route->match,
+                'path' => (string)$route->path,
+                'action' => (string)$route->action,
+                'target' => trim((string)$route->target),
+                'target_site' => (string)$route->target_site,
+                'host_header' => (string)$route->host_header,
+                'custom_host' => (string)$route->custom_host,
+            ];
+            $siteKey = (string)$route->site;
+            if (isset($sites[$siteKey])) {
+                $sites[$siteKey]['routes'][$uuid] = $data;
             }
+            foreach (SiteRules::routeProblems($data) as $problem) {
+                $this->addMessage($messages, $problem['message'], $route->{$problem['field']});
+            }
+            $this->checkExtra($messages, $guard, $route->extra, 'route');
         }
 
-        $serverName = trim((string)$this->general->server_name);
-        if ($validateFullModel || $this->general->server_name->isFieldChanged()) {
-            if (self::hasUnsafeChars($serverName) || !self::isValidHostname($serverName)) {
-                $messages->appendMessage(new Message(
-                    gettext('Virtual host name must be a valid hostname without protocol or spaces.'),
-                    'general.server_name'
-                ));
-            }
+        foreach (SiteRules::findConflicts($sites) as $problem) {
+            $this->addMessage($messages, $problem['message'], $siteNodes[$problem['site']]->{$problem['field']});
         }
-
-        $backendHost = trim((string)$this->general->backend_host);
-        if ($validateFullModel || $this->general->backend_host->isFieldChanged()) {
-            if (
-                self::hasUnsafeChars($backendHost) ||
-                (!Util::isIpAddress($backendHost) && !self::isValidHostname($backendHost))
-            ) {
-                $messages->appendMessage(new Message(
-                    gettext('Backend must be a valid IP address or DNS hostname without scheme or port.'),
-                    'general.backend_host'
-                ));
-            }
+        foreach (SiteRules::missingBackends($sites) as $problem) {
+            $node = $problem['route'] === null
+                ? $siteNodes[$problem['site']]->{$problem['field']}
+                : $routeNodes[$problem['route']]->{$problem['field']};
+            $this->addMessage($messages, $problem['message'], $node);
         }
-
-        $backendPort = (int)(string)$this->general->backend_port;
-        if ($validateFullModel || $this->general->backend_port->isFieldChanged()) {
-            if ($backendPort < 1 || $backendPort > 65535) {
-                $messages->appendMessage(new Message(
-                    gettext('Backend port must be between 1 and 65535.'),
-                    'general.backend_port'
-                ));
-            }
-        }
-
         return $messages;
     }
 }
