@@ -44,12 +44,14 @@ jobs:
             cd /tmp/ports/www/angie
             grep -E '^(ANGIE_VERSION|ANGIE_PORTREVISION)=' Makefile
 
-            # Настройки повторяют /etc/make.conf OPNsense 26.7.10 (ssl=openssl35 и глобальные опции)
+            # ssl=openssl: на установленной OPNsense стоит пакет `openssl` (3.5.x), а `openssl35` с ним
+            # конфликтует (CONFLICTS_INSTALL), поэтому зависимость angie должна быть от `openssl`.
+            # Остальные опции повторяют /etc/make.conf OPNsense 26.7.10.
             make PORTSDIR=/tmp/ports WRKDIRPREFIX=/tmp/wrk PACKAGES=/tmp/pkgout \
               BATCH=yes PACKAGE_BUILDING=yes FORCE_PACKAGE=yes \
               ALLOW_UNSUPPORTED_SYSTEM=yes WARNING_WAIT=0 \
               DEFAULT_VERSIONS="ssl=openssl35" \
-              security_openssl35_SET=LEGACY \
+              security_openssl_SET=LEGACY \
               OPTIONS_UNSET="DBUS DOCS EXAMPLES GCC GSSAPI_BASE NAGPLUGINS NLS OPENGL WAYLAND X11" \
               package
 
