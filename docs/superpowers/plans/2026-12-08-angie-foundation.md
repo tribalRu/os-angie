@@ -195,6 +195,16 @@ Tests: `opnsense-plugin/tests/` (`test_*.py`, `vectors/*.json`, `golden/*.json|*
 
 ---
 
+### Task 13: UI restructure (post first install)
+
+**Files:** Modify `…/Menu/Menu.xml`, `IndexController.php`, `views/OPNsense/Angie/index.volt`; create `SitesController.php` (`indexAction`, `editAction($uuid)`), `ModulesController.php`, `SettingsController.php` (UI, namespace `OPNsense\Angie`), views `applybar.volt` (shared strip), `sites.volt`, `sites_edit.volt`, `modules.volt`, `settings.volt`, forms `formSiteGeneral.xml`, `formSiteAdvanced.xml`; modify `tests/test_volt.py`; create `tests/test_menu.py`.
+
+**Interfaces:** every page includes `partial('OPNsense/Angie/applybar')`; the site page uses `/api/angie/site/get|set/<uuid>` for its two forms and `/api/angie/{backend,route,header}/search/?site=<uuid>` for its grids; `editAction` accepts only a 36-character UUID (hex and dashes) and redirects to `/ui/angie/sites` otherwise.
+
+- [ ] **Step 1:** generalise `test_volt.py` to every view (API URLs and grid actions exist, forms come from the page's controller, dialogs match grids, no `.html(`, every `partial(...)` target file exists) and add `test_menu.py` (every menu URL maps to a UI controller action; the hidden edit entry exists). Run: FAIL.
+- [ ] **Step 2:** implement controllers, views, forms and menu. Run the suite and `check_forms.py`: PASS.
+- [ ] **Step 3:** bump `PLUGIN_VERSION` to 0.2.1, run `build-plugin`, commit.
+
 ## Self-review (done while writing)
 
 - Spec coverage: §6.0 model/preview → Tasks 5, 7, 9, 10; §6.1 → Tasks 3, 8; §6.2 → Tasks 9, 10; §6.3 → Task 5; §6.4 → Tasks 1, 2, 11; §6.5 → Tasks 6, 7; §6.6 → Task 8; §6.7 unchanged; §6.8 → Tasks 11, 12. Modules mechanism (§6.1 `module`, §5) → Tasks 4, 5, 9.
