@@ -1,0 +1,14 @@
+<form>
+    <field>
+        <id>site.keepalive</id>
+        <label>Keepalive connections</label>
+        <type>text</type>
+        <help>Idle connections kept open to the backends (0 = off).</help>
+    </field>
+    <field>
+        <id>site.extra</id>
+        <label>Extra server directives</label>
+        <type>textbox</type>
+        <help>Free-form directives for this site's server block. Checked before saving; load_module is not allowed here (use the Modules page).</help>
+    </field>
+</form>

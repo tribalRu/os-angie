@@ -1,7 +1,12 @@
 <menu>
     <Services>
         <Angie VisibleName="Angie" cssClass="fa fa-exchange fa-fw" order="200">
-            <Settings url="/ui/angie"/>
+            <Overview VisibleName="Overview" url="/ui/angie" order="10"/>
+            <Sites VisibleName="Sites" url="/ui/angie/sites" order="20">
+                <Edit url="/ui/angie/sites/edit/*" visibility="hidden"/>
+            </Sites>
+            <Modules VisibleName="Modules" url="/ui/angie/modules" order="30"/>
+            <Settings VisibleName="Settings" url="/ui/angie/settings" order="40"/>
         </Angie>
     </Services>
 </menu>
